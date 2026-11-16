@@ -1,0 +1,1576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A red fox curled asleep in falling snow, its coat grown strand by strand from a spiral flow field. Every seed is a different fox.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Liefvosje">
+<meta property="og:title" content="Liefvosje">
+<meta property="og:description" content="A red fox curled asleep in falling snow, grown from a spiral flow field. Every seed is a different fox.">
+<meta property="og:url" content="https://liefvosje.julietous.workers.dev/">
+<meta property="og:image" content="https://liefvosje.julietous.workers.dev/og-20261116b.jpg">
+<meta property="og:image:secure_url" content="https://liefvosje.julietous.workers.dev/og-20261116b.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Liefvosje: a red fox asleep in falling snow">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Liefvosje">
+<meta name="twitter:description" content="A red fox curled asleep in falling snow, grown from a spiral flow field.">
+<meta name="twitter:image" content="https://liefvosje.julietous.workers.dev/og-20261116b.jpg">
+<title>Liefvosje</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+<style>
+    /* Layout: sidebar of controls beside a square canvas; stacks canvas-first on phones. Single light look by design. */
+    :root {
+        --anthropic-dark: #141413;
+        --anthropic-light: #faf9f5;
+        --anthropic-mid-gray: #b0aea5;
+        --anthropic-light-gray: #e8e6dc;
+        --anthropic-orange: #d97757;
+        --anthropic-blue: #6a9bcc;
+        --anthropic-green: #788c5d;
+        --panel: rgba(255, 255, 255, 0.95);
+        --font-body: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --font-display: 'Lora', Georgia, 'Times New Roman', serif;
+        --font-mono: 'Courier New', ui-monospace, monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+        font-family: var(--font-body);
+        background: linear-gradient(135deg, var(--anthropic-light) 0%, #f5f3ee 100%);
+        background-color: var(--anthropic-light);
+        min-height: 100vh;
+        color: var(--anthropic-dark);
+    }
+
+    .container {
+        display: flex;
+        min-height: 100vh;
+        padding-block: 20px;
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+        gap: 20px;
+    }
+
+    .sidebar {
+        width: 320px;
+        flex-shrink: 0;
+        background: var(--panel);
+        backdrop-filter: blur(10px);
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(20, 20, 19, 0.1);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--anthropic-light-gray) transparent;
+    }
+
+    /* Desktop: the panel stays beside the canvas and scrolls on its own, so both line up top and bottom */
+    @media (min-width: 601px) {
+        .sidebar {
+            position: sticky;
+            top: 20px;
+            align-self: flex-start;
+            max-height: calc(100vh - 40px);
+            max-height: calc(100dvh - 40px);
+        }
+    }
+
+    .sidebar h1 {
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 500;
+        color: var(--anthropic-dark);
+        margin-bottom: 8px;
+        text-wrap: balance;
+    }
+
+    .sidebar .subtitle {
+        color: #8a887f;
+        font-size: 14px;
+        margin-bottom: 32px;
+        line-height: 1.4;
+    }
+
+    .control-section { margin-bottom: 32px; }
+    /* one 32px gap between sections: the last item of a section adds no margin of its own */
+    .control-section:last-child,
+    .control-group:last-child,
+    .color-group:last-child { margin-bottom: 0; }
+
+    .control-section h3 {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--anthropic-dark);
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .control-section h3::before {
+        content: '•';
+        color: var(--anthropic-orange);
+        font-weight: bold;
+    }
+
+    .seed-input {
+        width: 100%;
+        background: var(--anthropic-light);
+        padding: 12px;
+        border-radius: 8px;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        margin-bottom: 12px;
+        border: 1px solid var(--anthropic-light-gray);
+        text-align: center;
+        color: var(--anthropic-dark);
+    }
+
+    .seed-input:focus {
+        outline: none;
+        border-color: var(--anthropic-orange);
+        box-shadow: 0 0 0 2px rgba(217, 119, 87, 0.1);
+        background: white;
+    }
+
+    .seed-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .regen-button { margin-bottom: 0; }
+
+    .control-group { margin-bottom: 14px; }
+
+    /* slider labels and colour labels share one style */
+    .control-group label,
+    .color-group label {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.4;
+        color: var(--anthropic-dark);
+    }
+    .color-group label { margin-bottom: 6px; }
+
+    .slider-container {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    /* the input is a tall, invisible hit area; the 4px track is drawn inside it */
+    .slider-container input[type="range"] {
+        flex: 1;
+        min-width: 0;
+        height: 24px;
+        background: transparent;
+        outline: none;
+        cursor: pointer;
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
+    .slider-container input[type="range"]::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--anthropic-light-gray);
+    }
+
+    .slider-container input[type="range"]::-moz-range-track {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--anthropic-light-gray);
+    }
+
+    .slider-container input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 16px;
+        height: 16px;
+        margin-top: -6px;
+        background: var(--anthropic-orange);
+        border-radius: 50%;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .slider-container input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.1);
+        background: #c86641;
+    }
+
+    .slider-container input[type="range"]::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        background: var(--anthropic-orange);
+        border-radius: 50%;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .slider-container input[type="range"]:focus-visible::-webkit-slider-thumb {
+        box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.35);
+    }
+
+    .slider-container input[type="range"]:focus-visible::-moz-range-thumb {
+        box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.35);
+    }
+
+    /* touch screens: a bigger thumb and a taller hit area */
+    @media (pointer: coarse) {
+        .slider-container input[type="range"] { height: 32px; }
+        .slider-container input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+        .slider-container input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+    }
+
+    .value-display {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: #8a887f;
+        min-width: 6ch;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .color-group { margin-bottom: 14px; }
+
+    .color-picker-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .color-picker-container input[type="color"] {
+        width: 32px;
+        height: 32px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        background: none;
+        padding: 0;
+    }
+
+    .color-value {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: #8a887f;
+    }
+
+    .button {
+        background: var(--anthropic-orange);
+        color: white;
+        border: none;
+        padding: 10px 16px;
+        border-radius: 6px;
+        font-family: var(--font-body);
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .button:hover { background: #c86641; transform: translateY(-1px); }
+    .button:active { transform: translateY(0); }
+    .button:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; }
+    .button.secondary { background: var(--anthropic-blue); }
+    .button.secondary:hover { background: #5a8bb8; }
+    .button.tertiary { background: var(--anthropic-green); }
+    .button.tertiary:hover { background: #6b7b52; }
+
+    .button-row { display: flex; gap: 8px; }
+    .button-row .button { flex: 1; }
+
+    .canvas-area {
+        flex: 1;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    #canvas-container {
+        width: 100%;
+        max-width: 1000px;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 20px 40px rgba(20, 20, 19, 0.1);
+        background: #e9eef6;
+        aspect-ratio: 1 / 1;
+        position: sticky;
+        top: 20px;
+        max-height: calc(100vh - 40px);
+        max-width: min(1000px, calc(100vh - 40px));
+    }
+
+    #canvas-container canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+    }
+
+    .loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        font-size: 18px;
+        color: #8a887f;
+    }
+
+    @media (max-width: 600px) {
+        .container { flex-direction: column; }
+        .sidebar { width: 100%; }
+        .canvas-area { order: -1; }
+        #canvas-container { max-width: 100%; max-height: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .button, .slider-container input[type="range"]::-webkit-slider-thumb { transition: none; }
+        .button:hover { transform: none; }
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="sidebar">
+        <h1>Liefvosje</h1>
+        <div class="subtitle">A red fox curled asleep in falling snow, its coat grown strand by strand from a spiral flow field. Every seed is a different fox.</div>
+
+        <div class="control-section">
+            <h3>Seed</h3>
+            <input type="number" id="seed-input" class="seed-input" value="12345" min="1" max="999999999" step="1" inputmode="numeric" aria-label="Seed" onchange="updateSeed()">
+            <div class="seed-controls">
+                <button class="button secondary" onclick="previousSeed()">← Prev</button>
+                <button class="button secondary" onclick="nextSeed()">Next →</button>
+            </div>
+            <button class="button tertiary regen-button" onclick="randomSeedAndUpdate()">↻ Random</button>
+        </div>
+
+        <div class="control-section">
+            <h3>Parameters</h3>
+
+            <div class="control-group">
+                <label for="furDensity">Fur density</label>
+                <div class="slider-container">
+                    <input type="range" id="furDensity" min="6000" max="26000" step="1000" value="14000" oninput="updateParam('furDensity', this.value)">
+                    <span class="value-display" id="furDensity-value">14000</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="furLength">Fur length</label>
+                <div class="slider-container">
+                    <input type="range" id="furLength" min="0.6" max="1.6" step="0.05" value="1" oninput="updateParam('furLength', this.value)">
+                    <span class="value-display" id="furLength-value">1.00</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="fluffiness">Fluffiness</label>
+                <div class="slider-container">
+                    <input type="range" id="fluffiness" min="0" max="1" step="0.05" value="0.5" oninput="updateParam('fluffiness', this.value)">
+                    <span class="value-display" id="fluffiness-value">0.50</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="tailCurl">Tail curl</label>
+                <div class="slider-container">
+                    <input type="range" id="tailCurl" min="0.8" max="1.2" step="0.02" value="1" oninput="updateParam('tailCurl', this.value)">
+                    <span class="value-display" id="tailCurl-value">1.00</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="snowfall">Snowfall</label>
+                <div class="slider-container">
+                    <input type="range" id="snowfall" min="0" max="700" step="10" value="240" oninput="updateParam('snowfall', this.value)">
+                    <span class="value-display" id="snowfall-value">240</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="wind">Wind</label>
+                <div class="slider-container">
+                    <input type="range" id="wind" min="-1.5" max="1.5" step="0.1" value="0.3" oninput="updateParam('wind', this.value)">
+                    <span class="value-display" id="wind-value">0.30</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="breath">Breathing</label>
+                <div class="slider-container">
+                    <input type="range" id="breath" min="0" max="2" step="0.1" value="1" oninput="updateParam('breath', this.value)">
+                    <span class="value-display" id="breath-value">1.00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <h3>Colors</h3>
+
+            <div class="color-group">
+                <label for="color1">Coat</label>
+                <div class="color-picker-container">
+                    <input type="color" id="color1" value="#d4581f" onchange="updateColor('color1', this.value)">
+                    <span class="color-value" id="color1-value">#d4581f</span>
+                </div>
+            </div>
+
+            <div class="color-group">
+                <label for="color2">Cream (cheeks, tail tip)</label>
+                <div class="color-picker-container">
+                    <input type="color" id="color2" value="#fbf2e3" onchange="updateColor('color2', this.value)">
+                    <span class="color-value" id="color2-value">#fbf2e3</span>
+                </div>
+            </div>
+
+            <div class="color-group">
+                <label for="color3">Snow shadow</label>
+                <div class="color-picker-container">
+                    <input type="color" id="color3" value="#b9c7e3" onchange="updateColor('color3', this.value)">
+                    <span class="color-value" id="color3-value">#b9c7e3</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <h3>Actions</h3>
+            <div class="button-row">
+                <button class="button" onclick="regrow()">↻ Regrow</button>
+                <button class="button" onclick="resetParameters()">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="canvas-area">
+        <div id="canvas-container">
+            <div class="loading">Growing a coat…</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ═══════════════════════════════════════════════════════════════════════
+    // PARAMETERS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    let params = {
+        seed: 12345,
+        furDensity: 14000,
+        furLength: 1.0,
+        fluffiness: 0.5,
+        tailCurl: 1.0,
+        snowfall: 240,
+        wind: 0.3,
+        breath: 1.0,
+        colorPalette: ['#d4581f', '#fbf2e3', '#b9c7e3']   // coat, cream, snow shadow
+    };
+    const defaultParams = JSON.parse(JSON.stringify(params));
+    const REBUILD_PARAMS = new Set(['furDensity', 'furLength', 'fluffiness', 'tailCurl']);
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // CONSTANTS AND STATE
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const W = 1200, H = 1200, TAU = Math.PI * 2;
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const GOLDEN_PITCH = Math.atan(Math.log(PHI) / (Math.PI / 2));   // ≈ 17.03°
+    const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const DPR = (window.devicePixelRatio || 1) > 1.2 ? 1.5 : 1;
+    const GROW_FRAMES = 96;
+    const BASE_DENSITY = 0.05;          // strands per px² at furDensity 14000
+
+    let fox = null;                      // geometry, palette, layers for the current seed
+    let flakes = [], settled = [], puffs = [];
+    let growFrame = 0;
+    let clock = 0, breathPhase = -Math.PI / 2, prevBreathCos = 0;
+    let twitch = { ear: -1, start: -10, next: 6, last: -10 };
+    let rebuildTimer = null;
+    const tmp = { x: 0, y: 0 }, hq = { u: 0, v: 0 }, lt = { x: 0, y: 0 };
+
+    // ─── small math ──────────────────────────────────────────────────────────
+    const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+    function smin(a, b, k) { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+    function sdEllipse(x, y, rx, ry) { return (Math.hypot(x / rx, y / ry) - 1) * Math.min(rx, ry); }
+    function sdSegment(px, py, ax, ay, bx, by) {
+        const pax = px - ax, pay = py - ay, bax = bx - ax, bay = by - ay;
+        const h = clamp((pax * bax + pay * bay) / (bax * bax + bay * bay), 0, 1);
+        return Math.hypot(pax - bax * h, pay - bay * h);
+    }
+    function sdTriangle(px, py, t) {
+        const x0 = t[0], y0 = t[1], x1 = t[2], y1 = t[3], x2 = t[4], y2 = t[5];
+        const e0x = x1 - x0, e0y = y1 - y0, e1x = x2 - x1, e1y = y2 - y1, e2x = x0 - x2, e2y = y0 - y2;
+        const v0x = px - x0, v0y = py - y0, v1x = px - x1, v1y = py - y1, v2x = px - x2, v2y = py - y2;
+        const h0 = clamp((v0x * e0x + v0y * e0y) / (e0x * e0x + e0y * e0y), 0, 1);
+        const h1 = clamp((v1x * e1x + v1y * e1y) / (e1x * e1x + e1y * e1y), 0, 1);
+        const h2 = clamp((v2x * e2x + v2y * e2y) / (e2x * e2x + e2y * e2y), 0, 1);
+        const q0x = v0x - e0x * h0, q0y = v0y - e0y * h0;
+        const q1x = v1x - e1x * h1, q1y = v1y - e1y * h1;
+        const q2x = v2x - e2x * h2, q2y = v2y - e2y * h2;
+        const s = Math.sign(e0x * e2y - e0y * e2x);
+        const d = Math.min(q0x * q0x + q0y * q0y, q1x * q1x + q1y * q1y, q2x * q2x + q2y * q2y);
+        const g = Math.min(s * (v0x * e0y - v0y * e0x), s * (v1x * e1y - v1y * e1x), s * (v2x * e2y - v2y * e2x));
+        return -Math.sqrt(d) * Math.sign(g);
+    }
+    function norm3(x, y, z) { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
+    function norm2(x, y) { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }
+
+    // ─── colour ──────────────────────────────────────────────────────────────
+    function hexToRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+    const c255 = v => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+    const rgba = (c, a) => `rgba(${c255(c[0])},${c255(c[1])},${c255(c[2])},${a.toFixed(3)})`;
+    function rgbToHsl(c) {
+        const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+        let h = 0, s = 0;
+        if (mx !== mn) {
+            const d = mx - mn;
+            s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+            if (mx === r) h = (g - b) / d + (g < b ? 6 : 0); else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+            h *= 60;
+        }
+        return [h, s, l];
+    }
+    function hslToRgb(h, s, l) {
+        h = (((h % 360) + 360) % 360) / 360;
+        if (s === 0) return [l * 255, l * 255, l * 255];
+        const f = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+        return [f(p, q, h + 1 / 3) * 255, f(p, q, h) * 255, f(p, q, h - 1 / 3) * 255];
+    }
+    function shift(c, dh, ds, dl) { const [h, s, l] = rgbToHsl(c); return hslToRgb(h + dh, clamp(s + ds, 0, 1), clamp(l + dl, 0, 1)); }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // P5 LIFECYCLE
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function setup() {
+        pixelDensity(DPR);
+        const canvas = createCanvas(W, H);
+        canvas.parent('canvas-container');
+        noiseDetail(3, 0.45);
+        initializeSystem();
+        const loading = document.querySelector('.loading');
+        if (loading) loading.hidden = true;
+    }
+
+    // p5's generator is an LCG, so neighbouring integer seeds start out correlated; scramble them first
+    function hashSeed(n) {
+        let h = (n | 0) ^ 0x5bd1e995;
+        h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+        h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+        return (h ^ (h >>> 16)) >>> 0;
+    }
+
+    function initializeSystem() {
+        clearTimeout(rebuildTimer);          // a direct build makes any pending one redundant
+        randomSeed(hashSeed(params.seed));
+        noiseSeed(hashSeed(params.seed + 7919));
+        if (fox) disposeFox(fox);
+        fox = buildFox();
+        initSnow();
+        settled = [];
+        puffs = [];
+        growFrame = REDUCED ? GROW_FRAMES : 0;
+        if (REDUCED) growStep(1);
+    }
+
+    function regrow() {
+        if (!fox) return;
+        for (const L of fox.layers) { L.ctx.save(); L.ctx.setTransform(1, 0, 0, 1, 0, 0); L.ctx.clearRect(0, 0, L.cv.width, L.cv.height); L.ctx.restore(); L.done = 0; }
+        settled = [];
+        growFrame = REDUCED ? GROW_FRAMES : 0;
+        if (REDUCED) growStep(1);
+    }
+
+    function scheduleRebuild() {
+        clearTimeout(rebuildTimer);
+        rebuildTimer = setTimeout(initializeSystem, 220);
+    }
+
+    function draw() {
+        const dt = Math.min(0.05, (deltaTime || 16) / 1000);
+        clock += dt;
+        if (growFrame < GROW_FRAMES) { growFrame++; growStep(easeGrow(growFrame / GROW_FRAMES)); }
+
+        const ctx = drawingContext;
+        const F = fox;
+        ctx.drawImage(F.bg, 0, 0, W, H);
+        drawGlints(ctx);
+        drawFlakes(ctx, 0, 0.34, dt);
+
+        // breathing
+        const bp = params.breath;
+        if (bp > 0) breathPhase += dt * TAU * bp / 4.6;
+        const br = Math.sin(breathPhase) * Math.min(1, bp * 1.5);
+        const bc = Math.cos(breathPhase);
+        if (bp > 0 && !REDUCED && prevBreathCos > 0 && bc <= 0 && growFrame >= GROW_FRAMES) emitBreath();
+        prevBreathCos = bc;
+        const headDy = -0.011 * F.S * br;
+
+        // ear twitch
+        if (!REDUCED && clock > twitch.next && growFrame >= GROW_FRAMES) startTwitch(Math.random() < 0.5 ? 0 : 1);
+        let twAngle = 0;
+        const k = (clock - twitch.start) / 0.55;
+        if (k >= 0 && k < 1) twAngle = 0.24 * Math.sin(TAU * 2 * k) * (1 - k) * (1 - k);
+
+        ctx.save();
+        if (F.flip) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+
+        // body breathes around its lower edge
+        const B = F.body;
+        ctx.save();
+        ctx.translate(B.cx, B.cy + B.ry);
+        ctx.scale(1 + 0.006 * br, 1 + 0.016 * br);
+        ctx.translate(-B.cx, -(B.cy + B.ry));
+        blit(ctx, F.layerBody);
+        drawSettled(ctx, 0, 0);
+        ctx.restore();
+
+        blit(ctx, F.layerTail);
+        drawSettled(ctx, 1, 0);
+
+        for (let i = 0; i < 2; i++) {
+            const E = F.ears[i];
+            ctx.save();
+            ctx.translate(E.pivot[0], E.pivot[1] + headDy);
+            ctx.rotate(twitch.ear === i ? twAngle * E.side : 0);
+            ctx.translate(-E.pivot[0], -E.pivot[1]);
+            blit(ctx, E.layer);
+            ctx.restore();
+        }
+        ctx.save();
+        ctx.translate(0, headDy);
+        blit(ctx, F.layerHead);
+        drawSettled(ctx, 2, 0);
+        ctx.restore();
+        ctx.restore();   // flip
+
+        drawPuffs(ctx, dt);
+        drawFlakes(ctx, 0.34, 0.78, dt, headDy);
+        drawFlakes(ctx, 0.78, 1.01, dt);
+    }
+
+    function blit(ctx, L) { ctx.drawImage(L.cv, L.x, L.y, L.cv.width / DPR, L.cv.height / DPR); }
+    const easeGrow = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // FOX CONSTRUCTION
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function buildPalette() {
+        const coat0 = hexToRgb(params.colorPalette[0]);
+        const cream = hexToRgb(params.colorPalette[1]);
+        const sky = hexToRgb(params.colorPalette[2]);
+        const coat = shift(coat0, random(-5, 4), random(-0.06, 0.04), random(-0.04, 0.03));
+        return {
+            coat,
+            deep: shift(coat, -6, 0.04, -0.12),
+            pale: shift(coat, 9, -0.1, 0.11),
+            tailDark: shift(coat, -10, -0.25, -0.28),
+            dark: [40, 25, 20],
+            cream,
+            creamShade: mix(cream, sky, 0.4),
+            sky,
+            shadowDeep: mix(sky, [64, 76, 116], 0.5),
+            snowLight: mix([253, 252, 249], sky, 0.06),
+            rim: [255, 214, 158],
+            innerEar: [78, 50, 42],
+            blush: [238, 120, 108],
+            amber: [205, 136, 40]
+        };
+    }
+
+    function buildFox() {
+        const F = {};
+        const S = F.S = 362 * random(0.96, 1.04);
+        const C = F.C = { x: 600 + random(-14, 14), y: 600 + random(-6, 10) };
+        F.flip = random() < 0.5;
+        const pal = F.pal = buildPalette();
+        F.L = norm3(F.flip ? 0.52 : -0.52, -0.74, 0.6);
+        F.L2 = norm2(F.L[0], F.L[1]);
+
+        // ── body: an ellipse fused with a hip ──
+        const body = F.body = {
+            cx: C.x + 0.15 * S, cy: C.y - 0.06 * S,
+            rx: 0.78 * S * random(0.94, 1.06), ry: 0.57 * S * random(0.94, 1.07)
+        };
+        body.hx = body.cx + 0.5 * body.rx; body.hy = body.cy + 0.2 * body.ry; body.hr = 0.6 * body.ry;
+        body.scx = body.cx - 0.4 * body.rx; body.scy = body.cy + 0.34 * body.ry;   // centre of the curl, tucked under the head
+        F.bodySdf = (x, y) => smin(sdEllipse(x - body.cx, y - body.cy, body.rx, body.ry), Math.hypot(x - body.hx, y - body.hy) - body.hr, 0.14 * S);
+
+        // ── tail: a Catmull-Rom spine wrapped around the front of the body ──
+        const curl = params.tailCurl;
+        const tc = { x: C.x + random(-0.03, 0.03) * S, y: C.y + 0.05 * S };
+        const deg = [4, 46, 95, 140, 172, 200];
+        const rad = [0.86, 0.81, 0.71, 0.72, 0.8, 0.86].map(r => r + random(-0.03, 0.03));
+        const ctrl = deg.map((a, i) => {
+            const ang = (deg[0] + (a - deg[0]) * curl) * Math.PI / 180;
+            return [tc.x + Math.cos(ang) * rad[i] * S, tc.y + Math.sin(ang) * rad[i] * S * 0.86];
+        });
+        const thick = random(0.92, 1.15);
+        const T = F.tail = sampleSpine(ctrl, 140);
+        for (let i = 0; i < T.n; i++) {
+            const u = T.u[i];
+            T.r[i] = S * thick * (0.14 + 0.115 * Math.sin(Math.PI * Math.pow(u, 0.85))) * (1 - 0.42 * smooth(0.84, 1, u));
+        }
+        const tq = {};
+        F.tailSdf = (x, y) => { tailQuery(T, x, y, tq); return tq.d; };
+
+        // ── head: front-facing, resting on the tail ──
+        const head = F.head = {
+            x: C.x - 0.33 * S + random(-0.03, 0.03) * S,
+            y: C.y + 0.2 * S + random(-0.02, 0.03) * S,
+            s: 0.42 * S * random(0.96, 1.08),
+            tilt: random(-0.3, 0.05)
+        };
+        head.c = Math.cos(head.tilt); head.sn = Math.sin(head.tilt);
+        const hq2 = { u: 0, v: 0 };
+        F.toHead = (x, y, o) => { const dx = x - head.x, dy = y - head.y; o.u = (dx * head.c + dy * head.sn) / head.s; o.v = (-dx * head.sn + dy * head.c) / head.s; };
+        F.fromHead = (u, v) => [head.x + (u * head.c - v * head.sn) * head.s, head.y + (u * head.sn + v * head.c) * head.s];
+        F.rotH = (dx, dy, o) => { o.x = dx * head.c - dy * head.sn; o.y = dx * head.sn + dy * head.c; };
+        F.headSdf = (x, y) => { F.toHead(x, y, hq2); return headLocalSdf(hq2.u, hq2.v) * head.s; };
+
+        const earSize = random(0.92, 1.12), earSpread = random(-0.04, 0.08);
+        F.ears = [-1, 1].map(side => {
+            const tri = [side * 0.62, -0.3, side * 0.12, -0.7, side * (0.66 + earSpread), -0.34 - 1.06 * earSize];
+            const cx = (tri[0] + tri[2] + tri[4]) / 3, cy = (tri[1] + tri[3] + tri[5]) / 3 + 0.07;
+            const k = 0.56;
+            const inner = [lerp(cx, tri[0], k), lerp(cy, tri[1], k) + 0.02, lerp(cx, tri[2], k), lerp(cy, tri[3], k) + 0.02, lerp(cx, tri[4], k), lerp(cy, tri[5], k)];
+            const base = [(tri[0] + tri[2]) / 2, (tri[1] + tri[3]) / 2];
+            return { side, tri, inner, base, pivot: F.fromHead(base[0], base[1]) };
+        });
+        F.peek = random() < 0.16 ? (random() < 0.5 ? -1 : 1) : 0;
+        F.nose = F.fromHead(0, 0.5);
+
+        // ── parts → strands → layers ──
+        const parts = makeParts(F);
+        F.layers = [];
+        F.layerBody = makeLayer(F, parts.body);
+        F.layerTail = makeLayer(F, parts.tail);
+        F.ears[0].layer = makeLayer(F, parts.ears[0]);
+        F.ears[1].layer = makeLayer(F, parts.ears[1]);
+        F.layerHead = makeLayer(F, parts.head);
+        F.layerHead.ops.push(ctx => drawFace(F, ctx));
+
+        buildMask(F, parts);
+        F.bg = buildBackground(F);
+        buildGlints(F);
+        return F;
+    }
+
+    function disposeFox(F) {
+        for (const L of F.layers) { L.cv.width = 1; L.cv.height = 1; }
+        F.bg.width = 1; F.bg.height = 1;
+    }
+
+    function headLocalSdf(u, v) {
+        const cr = Math.hypot(u, v + 0.12) - 0.62;
+        const chL = sdEllipse(u + 0.44, v - 0.17, 0.46, 0.31);
+        const chR = sdEllipse(u - 0.44, v - 0.17, 0.46, 0.31);
+        const mz = sdSegment(u, v, 0, 0, 0, 0.42) - 0.2;
+        let d = smin(cr, chL, 0.2);
+        d = smin(d, chR, 0.2);
+        return smin(d, mz, 0.16);
+    }
+
+    function sampleSpine(P, n) {
+        const pts = [P[0], ...P, P[P.length - 1]];
+        const segs = P.length - 1;
+        const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
+        const T = { n, x: new Float32Array(n), y: new Float32Array(n), u: new Float32Array(n), r: new Float32Array(n), tx: new Float32Array(n), ty: new Float32Array(n) };
+        for (let k = 0; k < n; k++) {
+            const t = k / (n - 1) * segs;
+            const s = Math.min(Math.floor(t), segs - 1), f = t - s;
+            const p0 = pts[s], p1 = pts[s + 1], p2 = pts[s + 2], p3 = pts[s + 3];
+            T.x[k] = cr(p0[0], p1[0], p2[0], p3[0], f);
+            T.y[k] = cr(p0[1], p1[1], p2[1], p3[1], f);
+        }
+        let acc = 0;
+        for (let k = 0; k < n; k++) {
+            if (k > 0) acc += Math.hypot(T.x[k] - T.x[k - 1], T.y[k] - T.y[k - 1]);
+            T.u[k] = acc;
+            const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1);
+            const d = norm2(T.x[b] - T.x[a], T.y[b] - T.y[a]);
+            T.tx[k] = d[0]; T.ty[k] = d[1];
+        }
+        for (let k = 0; k < n; k++) T.u[k] /= acc;
+        T.length = acc;
+        return T;
+    }
+
+    function tailQuery(T, x, y, out, hint) {
+        let a = 0, b = T.n - 2;
+        if (hint !== undefined && hint >= 0) { a = Math.max(0, hint - 10); b = Math.min(T.n - 2, hint + 10); }
+        let best = 1e9, bi = 0, bh = 0;
+        for (let i = a; i <= b; i++) {
+            const ax = T.x[i], ay = T.y[i], bax = T.x[i + 1] - ax, bay = T.y[i + 1] - ay;
+            const pax = x - ax, pay = y - ay;
+            const h = clamp((pax * bax + pay * bay) / (bax * bax + bay * bay), 0, 1);
+            const d = Math.hypot(pax - bax * h, pay - bay * h) - (T.r[i] + (T.r[i + 1] - T.r[i]) * h);
+            if (d < best) { best = d; bi = i; bh = h; }
+        }
+        const cx = T.x[bi] + (T.x[bi + 1] - T.x[bi]) * bh, cy = T.y[bi] + (T.y[bi + 1] - T.y[bi]) * bh;
+        const r = T.r[bi] + (T.r[bi + 1] - T.r[bi]) * bh;
+        out.d = best; out.i = bi; out.r = r;
+        out.u = T.u[bi] + (T.u[bi + 1] - T.u[bi]) * bh;
+        out.ox = (x - cx) / r; out.oy = (y - cy) / r;
+        out.tx = T.tx[bi]; out.ty = T.ty[bi];
+    }
+
+    // ─── body part definitions: geometry, flow, coat, light ────────────────
+    function makeParts(F) {
+        const { S, pal, body, head } = F;
+        const T = F.tail;
+        const P = GOLDEN_PITCH, cP = Math.cos(P), sP = Math.sin(P);
+        const pad = 72;
+        const btq = {};
+
+        const bodyPart = {
+            name: 'body', density: 1.0, width: 2.4, nz: 1.7,
+            box: [body.cx - body.rx - pad, body.cy - body.ry - pad, Math.max(body.cx + body.rx, body.hx + body.hr) + pad, Math.max(body.cy + body.ry, body.hy + body.hr) + pad],
+            sdf: (x, y) => F.bodySdf(x, y),
+            hidden(x, y, q) {
+                tailQuery(T, x, y, btq);
+                q.dt = btq.d; q.dtw = smooth(0.1, 0.24, btq.u); q.dh = F.headSdf(x, y);
+                return (q.dt < -10 && btq.u > 0.16) || q.dh < -10;   // the tail root stays behind the hip
+            },
+            dir(x, y, o) {
+                // a golden-pitch spiral converging on the centre of the curl
+                const rx = x - body.scx, ry = y - body.scy, l = Math.hypot(rx, ry) || 1;
+                const ux = rx / l, uy = ry / l, tx = -uy, ty = ux;
+                o.x = cP * tx - sP * ux; o.y = cP * ty - sP * uy;
+            },
+            normal(x, y) {
+                const qx = (x - body.cx) / (body.rx * 1.08), qy = (y - body.cy) / (body.ry * 1.08);
+                const hx = (x - body.hx) / (body.hr * 1.15), hy = (y - body.hy) / (body.hr * 1.15);
+                const zb = Math.sqrt(Math.max(0.03, 1 - qx * qx - qy * qy)), zh = Math.sqrt(Math.max(0, 1 - hx * hx - hy * hy));
+                const w = smooth(0.2, 0.7, zh);
+                return norm3(lerp(qx, hx * 0.8, w * 0.6), lerp(qy, hy * 0.8, w * 0.6), zb * 1.1);
+            },
+            coat(x, y) {
+                const qy = (y - body.cy) / body.ry;
+                const c = mix(pal.deep, pal.coat, smooth(-0.95, -0.15, qy));
+                return mix(c, pal.pale, 0.5 * smooth(0.05, 0.85, qy));
+            },
+            ao(x, y, q) { return (1 - 0.3 * q.dtw * Math.exp(-Math.max(0, q.dt) / 12)) * (1 - 0.4 * Math.exp(-Math.max(0, q.dh) / 20)); },
+            len: () => 25
+        };
+
+        const tailPart = {
+            name: 'tail', density: 1.0, width: 2.7, nz: 3.3,
+            box: spineBox(T, pad),
+            sdf(x, y, q) { tailQuery(T, x, y, q); return q.d; },
+            hidden(x, y, q) {
+                q.dh = F.headSdf(x, y);
+                if (q.dh < -10) return true;
+                return q.u < 0.12 && F.bodySdf(x, y) < -4;   // the root of the tail tucks behind the hip
+            },
+            dir(x, y, o, q) {
+                tailQuery(T, x, y, q, q.i);
+                const sp = 0.32 + 0.45 * params.fluffiness;
+                const n = norm2(q.tx + q.ox * sp, q.ty + q.oy * sp);
+                o.x = n[0]; o.y = n[1];
+            },
+            normal(x, y, q) { const ox = q.ox, oy = q.oy; return norm3(ox, oy, Math.sqrt(Math.max(0.03, 1 - ox * ox - oy * oy))); },
+            coat(x, y, q, under) {
+                const u = q.u;
+                let c = mix(pal.coat, pal.pale, 0.3 * smooth(0, 0.8, q.oy));
+                const band = smooth(0.58, 0.72, u) * (1 - smooth(0.8, 0.86, u));
+                c = mix(c, pal.tailDark, 0.5 * band);
+                if (!under && u < 0.8 && random() < 0.08) c = mix(c, pal.dark, 0.5);   // black-tipped guard hairs
+                return mix(c, pal.cream, smooth(0.83, 0.9, u));
+            },
+            ao(x, y, q) { return 1 - 0.42 * Math.exp(-Math.max(0, q.dh) / 18); },
+            len: (x, y, q) => 30 + 9 * smooth(0.15, 0.6, q.u)
+        };
+
+        const hs = head.s;
+        const headPart = {
+            name: 'head', density: 3.0, width: 1.7, nz: 5.3,
+            box: [head.x - 1.22 * hs - 36, head.y - 1.0 * hs - 36, head.x + 1.22 * hs + 36, head.y + 0.95 * hs + 36],
+            sdf(x, y, q) { F.toHead(x, y, q); return headLocalSdf(q.u, q.v) * hs; },
+            dir(x, y, o) { F.toHead(x, y, hq); faceDir(hq.u, hq.v, lt); F.rotH(lt.x, lt.y, o); },
+            normal(x, y, q) {
+                const u = q.u / 1.0, v = (q.v + 0.05) / 0.95;
+                const z = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
+                F.rotH(u, v, tmp);
+                return norm3(tmp.x, tmp.y, z * 1.15);
+            },
+            coat: (x, y, q) => headCoat(pal, q.u, q.v),
+            len(x, y, q) {
+                const ax = Math.abs(q.u);
+                return 9 + 14 * smooth(0.46, 0.92, ax) * smooth(-0.18, 0.08, q.v) + 4 * smooth(-0.3, -0.75, q.v);
+            }
+        };
+
+        const earN = norm3(0, -0.25, 1);
+        const ears = F.ears.map((E, idx) => {
+            const corners = [F.fromHead(E.tri[0], E.tri[1]), F.fromHead(E.tri[2], E.tri[3]), F.fromHead(E.tri[4], E.tri[5])];
+            const xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
+            const ax = E.tri[4] - E.base[0], ay = E.tri[5] - E.base[1], al2 = ax * ax + ay * ay;
+            return {
+                name: 'ear' + idx, density: 2.2, width: 1.6, nz: 9.1 + idx,
+                box: [Math.min(...xs) - 34, Math.min(...ys) - 34, Math.max(...xs) + 34, Math.max(...ys) + 34],
+                sdf(x, y, q) { F.toHead(x, y, q); return (sdTriangle(q.u, q.v, E.tri) - 0.05) * hs; },
+                dir(x, y, o) {
+                    F.toHead(x, y, hq);
+                    const n = norm2(E.tri[4] - hq.u, E.tri[5] - hq.v);
+                    F.rotH(n[0], n[1], o);
+                },
+                normal: () => earN,
+                coat(x, y, q, under) {
+                    const f = clamp(((q.u - E.base[0]) * ax + (q.v - E.base[1]) * ay) / al2, 0, 1);
+                    if (sdTriangle(q.u, q.v, E.inner) < 0) {
+                        if (under) return mix(pal.innerEar, pal.deep, 0.25 * (1 - f));
+                        if (random() < 0.5 || f > 0.75) return null;      // sparse cream tufts inside the ear
+                        return mix(pal.cream, pal.creamShade, 0.25);
+                    }
+                    return mix(pal.coat, pal.dark, smooth(0.42, 0.74, f));
+                },
+                len: () => 11
+            };
+        });
+
+        return { body: bodyPart, tail: tailPart, head: headPart, ears };
+    }
+
+    function spineBox(T, pad) {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i < T.n; i++) {
+            x0 = Math.min(x0, T.x[i] - T.r[i]); x1 = Math.max(x1, T.x[i] + T.r[i]);
+            y0 = Math.min(y0, T.y[i] - T.r[i]); y1 = Math.max(y1, T.y[i] + T.r[i]);
+        }
+        return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+    }
+
+    function faceDir(u, v, o) {
+        let bx = u, by = v - 0.56;
+        let l = Math.hypot(bx, by) || 1; bx /= l; by /= l;
+        const s = u < 0 ? -1 : 1;
+        const w = smooth(0.16, 0.42, Math.abs(u)) * smooth(-0.22, 0.04, v);
+        const x = lerp(bx, s * 0.92, w), y = lerp(by, 0.4, w);
+        l = Math.hypot(x, y) || 1; o.x = x / l; o.y = y / l;
+    }
+
+    function headCoat(pal, u, v) {
+        const ax = Math.abs(u);
+        const b = 0.09 - 0.15 * smooth(0.32, 0.86, ax) + 0.33 * Math.exp(-(u * u) / 0.0169);
+        const white = smooth(b - 0.035, b + 0.035, v);
+        let c = mix(pal.coat, pal.deep, 0.35 * smooth(-0.2, -0.75, v));
+        c = mix(c, pal.pale, 0.3 * smooth(0.25, 0.7, ax));
+        c = mix(c, pal.cream, white);
+        const tear = sdSegment(ax, v, 0.14, 0.06, 0.085, 0.3);         // the dark tear line of a red fox
+        return mix(c, mix(pal.deep, pal.dark, 0.35), 0.38 * (1 - smooth(0.012, 0.045, tear)));
+    }
+
+    function shade(F, c, n, diffuse, ao) {
+        const k = (0.58 + 0.56 * diffuse) * ao;
+        const col = mul(c, k);
+        return mix(col, F.pal.sky, 0.2 * Math.max(0, n[1]) * (1 - diffuse * 0.5));
+    }
+
+    // ─── strands ────────────────────────────────────────────────────────────
+    function makeStrands(F, part) {
+        const out = [];
+        const [x0, y0, x1, y1] = part.box;
+        const n = Math.round((x1 - x0) * (y1 - y0) * part.density * BASE_DENSITY * params.furDensity / 14000 * 0.5);
+        const q = {}, q2 = {};
+        const L = F.L, L2 = F.L2, fl = params.fluffiness;
+        for (let i = 0; i < n; i++) {
+            const x = random(x0, x1), y = random(y0, y1);
+            const d = part.sdf(x, y, q);
+            if (d > 2) continue;
+            if (part.hidden && part.hidden(x, y, q)) continue;
+            const roll = random();
+            const pass = roll < 0.34 ? 0 : roll < 0.9 ? 1 : 2;
+            if (pass === 0 && d > -6) continue;          // underfur never pokes out of the silhouette
+            const base = part.coat(x, y, q, false);
+            if (!base) continue;
+            const nrm = part.normal(x, y, q);
+            const ao = part.ao ? part.ao(x, y, q) : 1;
+            const diffuse = Math.max(0, nrm[0] * L[0] + nrm[1] * L[1] + nrm[2] * L[2]);
+            if (pass === 2 && diffuse < 0.45) continue;
+            const edge = smooth(-12, 0, d);
+            const nl = Math.hypot(nrm[0], nrm[1]) || 1;
+            const facing = Math.max(0, (nrm[0] * L2[0] + nrm[1] * L2[1]) / nl);
+            let col = shade(F, base, nrm, diffuse, ao);
+            col = mix(col, F.pal.rim, 0.55 * edge * facing * facing);
+            col = mul(col, 1 + (random() - 0.5) * 0.14);
+            if (pass === 0) col = mul(col, 0.74);
+            if (pass === 2) col = mix(col, F.pal.rim, 0.3);
+            let len = part.len(x, y, q) * params.furLength * (pass === 0 ? 1.12 : pass === 2 ? 0.85 : 1) * random(0.75, 1.2);
+            len *= 1 + 0.25 * edge * fl;
+            const w = part.width * (pass === 0 ? 1.6 : pass === 2 ? 0.7 : 1) * random(0.75, 1.25);
+            const bend = (random() - 0.5) * 0.5 * (0.4 + fl);
+            let ox = 0, oy = 0;
+            if (edge > 0.02) {
+                const e = 1.5;
+                const gx = part.sdf(x + e, y, q2) - part.sdf(x - e, y, q2);
+                const gy = part.sdf(x, y + e, q2) - part.sdf(x, y - e, q2);
+                const g = norm2(gx, gy);
+                ox = g[0] * edge * 0.55 * fl; oy = g[1] * edge * 0.55 * fl;
+            }
+            out.push({ p: integrate(part, x, y, len, 7, bend, ox, oy, q), w, c: rgba(col, pass === 0 ? 0.95 : random(0.82, 1)), pass });
+        }
+        out.sort((a, b) => a.pass - b.pass);
+        return out;
+    }
+
+    function integrate(part, x, y, len, steps, bend, ox, oy, q) {
+        const pts = new Float32Array((steps + 1) * 2);
+        pts[0] = x; pts[1] = y;
+        const h = len / steps, fl = params.fluffiness, nz = part.nz;
+        for (let k = 1; k <= steps; k++) {
+            part.dir(x, y, tmp, q);
+            const a = Math.atan2(tmp.y + oy, tmp.x + ox)
+                + (noise(x * 0.011, y * 0.011, nz) - 0.5) * 2.4 * fl
+                + (noise(x * 0.04, y * 0.04, nz + 11) - 0.5) * 0.9 * fl
+                + bend * k / steps;
+            x += Math.cos(a) * h; y += Math.sin(a) * h;
+            pts[2 * k] = x; pts[2 * k + 1] = y;
+        }
+        return pts;
+    }
+
+    function drawStrand(ctx, s) {
+        const p = s.p, m = p.length >> 1;
+        const rx = new Float32Array(m), ry = new Float32Array(m);
+        ctx.beginPath();
+        for (let i = 0; i < m; i++) {
+            const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1);
+            let dx = p[2 * b] - p[2 * a], dy = p[2 * b + 1] - p[2 * a + 1];
+            const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+            const hw = s.w * 0.5 * Math.pow(1 - i / (m - 1), 0.75) + 0.1;
+            const nx = -dy * hw, ny = dx * hw;
+            if (i === 0) ctx.moveTo(p[0] + nx, p[1] + ny); else ctx.lineTo(p[2 * i] + nx, p[2 * i + 1] + ny);
+            rx[i] = p[2 * i] - nx; ry[i] = p[2 * i + 1] - ny;
+        }
+        for (let i = m - 1; i >= 0; i--) ctx.lineTo(rx[i], ry[i]);
+        ctx.closePath();
+        ctx.fillStyle = s.c;
+        ctx.fill();
+    }
+
+    // ─── layers: an offscreen canvas per part, filled progressively ─────────
+    function makeLayer(F, part) {
+        const x0 = Math.floor(clamp(part.box[0], -60, W)), y0 = Math.floor(clamp(part.box[1], -60, H));
+        const x1 = Math.ceil(clamp(part.box[2], 0, W + 60)), y1 = Math.ceil(clamp(part.box[3], 0, H + 60));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.ceil((x1 - x0) * DPR)); cv.height = Math.max(1, Math.ceil((y1 - y0) * DPR));
+        const ctx = cv.getContext('2d');
+        ctx.setTransform(DPR, 0, 0, DPR, -x0 * DPR, -y0 * DPR);
+        const L = { cv, ctx, x: x0, y: y0, ops: [], done: 0 };
+        L.ops.push(c => undercoat(F, part, c));
+        for (const s of makeStrands(F, part)) L.ops.push(s);
+        F.layers.push(L);
+        return L;
+    }
+
+    function undercoat(F, part, ctx) {
+        const [x0, y0, x1, y1] = part.box;
+        const st = 3, q = {}, L = F.L;
+        for (let y = y0; y < y1; y += st) {
+            for (let x = x0; x < x1; x += st) {
+                const d = part.sdf(x, y, q);
+                if (d > -3) continue;
+                if (part.hidden && part.hidden(x, y, q)) continue;
+                const base = part.coat(x, y, q, true);
+                if (!base) continue;
+                const n = part.normal(x, y, q);
+                const ao = part.ao ? part.ao(x, y, q) : 1;
+                const diffuse = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+                ctx.fillStyle = rgba(mul(shade(F, base, n, diffuse, ao), 0.8), 1);
+                ctx.fillRect(x - 0.6, y - 0.6, st + 1.2, st + 1.2);
+            }
+        }
+    }
+
+    function growStep(frac) {
+        for (const L of fox.layers) {
+            const target = Math.min(L.ops.length, Math.ceil(frac * L.ops.length));
+            const ctx = L.ctx;
+            ctx.lineJoin = 'round';
+            while (L.done < target) {
+                const op = L.ops[L.done++];
+                if (typeof op === 'function') op(ctx); else drawStrand(ctx, op);
+            }
+        }
+    }
+
+    // ─── the face ───────────────────────────────────────────────────────────
+    function drawFace(F, ctx) {
+        const { head, pal } = F;
+        ctx.save();
+        ctx.translate(head.x, head.y);
+        ctx.rotate(head.tilt);
+        ctx.scale(head.s, head.s);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+        for (const s of [-1, 1]) {
+            const g = ctx.createRadialGradient(s * 0.42, 0.23, 0, s * 0.42, 0.23, 0.19);
+            g.addColorStop(0, rgba(pal.blush, 0.34)); g.addColorStop(1, rgba(pal.blush, 0));
+            ctx.fillStyle = g;
+            ctx.fillRect(s * 0.42 - 0.2, 0.03, 0.4, 0.4);
+        }
+
+        for (const s of [-1, 1]) {
+            if (F.peek === s) drawOpenEye(F, ctx, s); else drawClosedEye(F, ctx, s);
+        }
+
+        // whiskers
+        ctx.strokeStyle = rgba(pal.dark, 0.26); ctx.lineWidth = 0.009;
+        for (const s of [-1, 1]) {
+            for (const [ex, ey, cy] of [[0.66, 0.38, 0.4], [0.7, 0.5, 0.47], [0.64, 0.62, 0.53]]) {
+                ctx.beginPath(); ctx.moveTo(s * 0.17, 0.47); ctx.quadraticCurveTo(s * 0.42, cy, s * ex, ey); ctx.stroke();
+            }
+        }
+
+        // nose
+        ctx.fillStyle = rgba(pal.dark, 1);
+        ctx.beginPath();
+        ctx.moveTo(-0.088, 0.455);
+        ctx.quadraticCurveTo(0, 0.425, 0.088, 0.455);
+        ctx.quadraticCurveTo(0.078, 0.53, 0, 0.566);
+        ctx.quadraticCurveTo(-0.078, 0.53, -0.088, 0.455);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath(); ctx.ellipse(-0.03, 0.468, 0.026, 0.012, -0.2, 0, TAU); ctx.fill();
+
+        // mouth
+        ctx.strokeStyle = rgba(pal.dark, 0.7); ctx.lineWidth = 0.017;
+        ctx.beginPath();
+        ctx.moveTo(0, 0.56); ctx.lineTo(0, 0.598);
+        ctx.moveTo(-0.065, 0.6); ctx.quadraticCurveTo(-0.03, 0.635, 0, 0.598); ctx.quadraticCurveTo(0.03, 0.635, 0.065, 0.6);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawClosedEye(F, ctx, s) {
+        const dark = F.pal.dark;
+        ctx.strokeStyle = rgba(dark, 0.92); ctx.lineWidth = 0.044;
+        ctx.beginPath(); ctx.moveTo(s * 0.13, 0.03); ctx.quadraticCurveTo(s * 0.27, 0.118, s * 0.41, -0.005); ctx.stroke();
+        ctx.lineWidth = 0.02;
+        ctx.beginPath();
+        ctx.moveTo(s * 0.365, 0.036); ctx.lineTo(s * 0.4, 0.078);
+        ctx.moveTo(s * 0.315, 0.058); ctx.lineTo(s * 0.335, 0.1);
+        ctx.stroke();
+    }
+
+    function drawOpenEye(F, ctx, s) {
+        const { pal } = F;
+        ctx.save();
+        ctx.translate(s * 0.27, 0.035);
+        ctx.rotate(-s * 0.2);
+        ctx.fillStyle = rgba(pal.amber, 1);
+        ctx.beginPath(); ctx.ellipse(0, 0, 0.088, 0.054, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgba(pal.dark, 1);
+        ctx.beginPath(); ctx.ellipse(0, 0.004, 0.017, 0.047, 0, 0, TAU); ctx.fill();   // the vertical slit pupil
+        // a heavy, sleepy upper lid
+        ctx.fillStyle = rgba(mul(pal.coat, 0.82), 1);
+        ctx.beginPath();
+        ctx.moveTo(-0.1, 0.004); ctx.quadraticCurveTo(0, -0.1, 0.1, 0.004); ctx.quadraticCurveTo(0, 0.014, -0.1, 0.004);
+        ctx.fill();
+        ctx.strokeStyle = rgba(pal.dark, 0.95); ctx.lineWidth = 0.032; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-0.1, 0.004); ctx.quadraticCurveTo(0, 0.016, 0.1, 0.004); ctx.stroke();
+        ctx.lineWidth = 0.018;
+        ctx.beginPath(); ctx.ellipse(0, 0, 0.088, 0.054, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath(); ctx.arc(-0.03, 0.022, 0.013, 0, TAU); ctx.fill();
+        ctx.restore();
+    }
+
+    // ─── where snow can settle on the fox ──────────────────────────────────
+    function buildMask(F, parts) {
+        const cell = 10, cols = W / cell, rows = H / cell;
+        F.mask = { cell, cols, rows, part: new Int8Array(cols * rows).fill(-1), up: new Float32Array(cols * rows) };
+        const q = {};
+        for (let j = 0; j < rows; j++) {
+            for (let i = 0; i < cols; i++) {
+                const x = (i + 0.5) * cell, y = (j + 0.5) * cell;
+                const idx = j * cols + i;
+                if (parts.head.sdf(x, y, q) < -5) { F.mask.part[idx] = 2; F.mask.up[idx] = -parts.head.normal(x, y, q)[1]; continue; }
+                if (parts.tail.sdf(x, y, q) < -5) { F.mask.part[idx] = 1; F.mask.up[idx] = -parts.tail.normal(x, y, q)[1]; continue; }
+                if (F.bodySdf(x, y) < -5) { F.mask.part[idx] = 0; F.mask.up[idx] = -parts.body.normal(x, y)[1]; }
+            }
+        }
+    }
+    function maskAt(F, x, y) {
+        const M = F.mask, i = Math.floor(x / M.cell), j = Math.floor(y / M.cell);
+        if (i < 0 || j < 0 || i >= M.cols || j >= M.rows) return -1;
+        return j * M.cols + i;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // THE SNOWFIELD
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function buildBackground(F) {
+        const { pal, S, C, body } = F;
+        const cv = document.createElement('canvas');
+        cv.width = Math.ceil(W * DPR); cv.height = Math.ceil(H * DPR);
+        const ctx = cv.getContext('2d');
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        const top = mix(pal.sky, pal.snowLight, 0.4), bot = mix(pal.sky, pal.snowLight, 0.84);
+        const lg = ctx.createLinearGradient(0, 0, 0, H);
+        lg.addColorStop(0, rgba(top, 1)); lg.addColorStop(0.55, rgba(mix(top, bot, 0.65), 1)); lg.addColorStop(1, rgba(bot, 1));
+        ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+
+        // wind-shaped drifts: a lit crest with a soft shadow on its lee side
+        const ridges = 9;
+        for (let k = 0; k < ridges; k++) {
+            const y0 = lerp(-30, H + 30, (k + random(0.15, 0.85)) / ridges);
+            const amp = random(18, 46), tilt = random(-0.08, 0.08), span0 = random(-0.2, 0.4), span1 = random(0.6, 1.2);
+            const segs = 60, pts = [];
+            for (let s = 0; s <= segs; s++) {
+                const x = s / segs * (W + 80) - 40;
+                pts.push([x, y0 + (noise(x * 0.0019, k * 7.3) - 0.5) * 2 * amp + tilt * (x - W / 2)]);
+            }
+            // one continuous stroke per offset, its fade along the ridge carried by a horizontal gradient
+            const env = t => smooth(span0, span0 + 0.18, t) * (1 - smooth(span1 - 0.18, span1, t));
+            const ridgeStroke = (dy, col, a, lw) => {
+                const g = ctx.createLinearGradient(-40, 0, W + 40, 0);
+                for (let s = 0; s <= 10; s++) g.addColorStop(s / 10, rgba(col, a * env(s / 10)));
+                ctx.strokeStyle = g; ctx.lineWidth = lw;
+                ctx.beginPath();
+                pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy));
+                ctx.stroke();
+            };
+            ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+            for (let j = 1; j <= 12; j++) ridgeStroke(j * 2.4, pal.shadowDeep, 0.055 * (1 - j / 13), 3);
+            ridgeStroke(-1, [255, 255, 255], 0.55, 1.6);
+        }
+
+        ctx.save();
+        if (F.flip) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+
+        // the warmth the fox gives off, barely there
+        softEllipse(ctx, C.x, C.y + 0.1 * S, 1.7 * S, 1.5 * S, pal.rim, 0.12);
+
+        // tracks: a red fox walks in an almost perfectly straight line, hind feet in the fore prints
+        drawTracks(F, ctx);
+
+        // cast shadow, offset away from the light
+        const sx = -F.L[0] * 0.22 * S;
+        softEllipse(ctx, C.x + 0.06 * S + sx, C.y + 0.42 * S, 1.2 * S, 0.62 * S, pal.shadowDeep, 0.4);
+        const T = F.tail;
+        for (let i = 0; i < T.n; i += 3) softEllipse(ctx, T.x[i] + sx * 0.25, T.y[i] + T.r[i] * 0.75, T.r[i] * 1.25, T.r[i] * 0.7, pal.shadowDeep, 0.07);
+        softEllipse(ctx, body.hx + sx * 0.3, body.hy + body.hr * 0.6, body.hr * 1.2, body.hr * 0.6, pal.shadowDeep, 0.18);
+        ctx.restore();
+
+        // vignette
+        const vg = ctx.createRadialGradient(W / 2, H * 0.52, W * 0.32, W / 2, H * 0.52, W * 0.86);
+        vg.addColorStop(0, rgba(pal.sky, 0)); vg.addColorStop(1, rgba(pal.shadowDeep, 0.34));
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+        // grain
+        for (let i = 0; i < 9000; i++) {
+            ctx.fillStyle = random() < 0.5 ? `rgba(255,255,255,${random(0.05, 0.16).toFixed(3)})` : rgba(pal.shadowDeep, random(0.03, 0.08));
+            ctx.fillRect(random(W), random(H), 1.2, 1.2);
+        }
+        return cv;
+    }
+
+    function softEllipse(ctx, x, y, rx, ry, col, a) {
+        ctx.save();
+        ctx.translate(x, y); ctx.scale(1, ry / rx);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        g.addColorStop(0, rgba(col, a)); g.addColorStop(0.55, rgba(col, a * 0.45)); g.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+        ctx.restore();
+    }
+
+    function drawTracks(F, ctx) {
+        const { body, S, pal } = F;
+        const E = [body.cx + body.rx * 0.62, body.cy - body.ry * 0.62];
+        const fromTop = random() < 0.55;
+        const start = fromTop ? [random(W * 0.62, W * 1.02), -40] : [W + 40, random(H * 0.04, H * 0.42)];
+        const dx = E[0] - start[0], dy = E[1] - start[1], D = Math.hypot(dx, dy);
+        const ux = dx / D, uy = dy / D, px = -uy, py = ux;
+        const step = 78 * S / 335, n = Math.floor(D / step);
+        const ang = Math.atan2(uy, ux);
+        const sc = 1.9 * S / 335;
+        for (let i = 0; i <= n; i++) {
+            const t = i / n;
+            const wob = (noise(t * 2.5, 77.7) - 0.5) * 46 * (1 - t);
+            const side = (i % 2 ? 1 : -1) * 2.6;
+            const x = start[0] + dx * t + px * (wob + side), y = start[1] + dy * t + py * (wob + side);
+            if (F.bodySdf(x, y) < 14) continue;
+            const fresh = lerp(0.35, 1, t);
+            ctx.save();
+            ctx.translate(x, y); ctx.rotate(ang + random(-0.08, 0.08)); ctx.scale(sc, sc);
+            const pads = [[-2.2, 0, 4.3, 4.8], [6.4, -2.2, 2.3, 2.1], [6.4, 2.2, 2.3, 2.1], [3.0, -5.1, 2.1, 1.9], [3.0, 5.1, 2.1, 1.9]];
+            for (const [a, b, rx, ry] of pads) {
+                ctx.fillStyle = rgba(pal.shadowDeep, 0.1 * fresh);
+                ctx.beginPath(); ctx.ellipse(a, b, rx * 1.45, ry * 1.45, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = rgba(pal.shadowDeep, 0.26 * fresh);
+                ctx.beginPath(); ctx.ellipse(a + 0.3, b + 0.3, rx, ry, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = `rgba(255,255,255,${(0.35 * fresh).toFixed(3)})`;
+                ctx.beginPath(); ctx.ellipse(a - 0.5, b - 0.6, rx * 0.55, ry * 0.45, 0, 0, TAU); ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
+    function buildGlints(F) {
+        F.glints = [];
+        let guard = 0;
+        while (F.glints.length < 150 && guard++ < 2000) {
+            const x = random(W), y = random(H);
+            const cx = F.flip ? W - x : x;
+            const idx = maskAt(F, cx, y);
+            if (idx >= 0 && F.mask.part[idx] >= 0) continue;
+            if (F.bodySdf(cx, y) < 30 || F.tailSdf(cx, y) < 30 || F.headSdf(cx, y) < 50) continue;
+            F.glints.push({ x, y, w: random(0.25, 0.9), ph: random(TAU), s: random(3, 7) });
+        }
+    }
+
+    function drawGlints(ctx) {
+        ctx.lineCap = 'round';
+        for (const g of fox.glints) {
+            const b = Math.pow(Math.max(0, Math.sin(clock * g.w + g.ph)), 40);
+            if (b < 0.03) continue;
+            const s = g.s * b;
+            ctx.strokeStyle = `rgba(255,255,255,${(0.95 * b).toFixed(3)})`;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(g.x - s, g.y); ctx.lineTo(g.x + s, g.y); ctx.moveTo(g.x, g.y - s); ctx.lineTo(g.x, g.y + s); ctx.stroke();
+            ctx.fillStyle = `rgba(255,255,255,${b.toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(g.x, g.y, 1.4, 0, TAU); ctx.fill();
+        }
+    }
+
+    // ─── falling snow, in three depths ─────────────────────────────────────
+    function newFlake(initial) {
+        const z = random();
+        return {
+            z, x: random(-40, W + 40), y: initial ? random(-20, H) : random(-80, -10),
+            r: z < 0.34 ? lerp(0.8, 1.6, z / 0.34) : z < 0.78 ? lerp(1.6, 2.9, (z - 0.34) / 0.44) : lerp(3.2, 6.5, (z - 0.78) / 0.22),
+            vy: lerp(0.45, 2.1, z), ph: random(TAU), sw: random(0.6, 1.6),
+            land: z < 0.78 ? random(H * 0.08, H * 1.02) : H + 40, fade: 1, melting: false
+        };
+    }
+
+    function initSnow() {
+        flakes = [];
+        for (let i = 0; i < params.snowfall; i++) flakes.push(newFlake(true));
+    }
+
+    function resizeSnow() {
+        while (flakes.length < params.snowfall) flakes.push(newFlake(true));
+        if (flakes.length > params.snowfall) flakes.length = params.snowfall;
+    }
+
+    function drawFlakes(ctx, z0, z1, dt, headDy) {
+        const k = dt * 60 * (REDUCED ? 0.35 : 1);
+        const F = fox;
+        for (let i = 0; i < flakes.length; i++) {
+            const f = flakes[i];
+            if (f.z < z0 || f.z >= z1) continue;
+            if (f.melting) {
+                f.fade -= dt * 2.2;
+                if (f.fade <= 0) { flakes[i] = newFlake(false); continue; }
+            } else {
+                f.x += (params.wind * (0.5 + f.z * 1.3) + Math.sin(clock * f.sw + f.ph) * 0.35 * (0.5 + f.z)) * k;
+                f.y += f.vy * k;
+                if (f.x < -50) f.x += W + 100; else if (f.x > W + 50) f.x -= W + 100;
+                if (f.y >= f.land) {
+                    if (f.z >= 0.34 && growFrame >= GROW_FRAMES) trySettle(F, f, headDy || 0);
+                    if (f.y > H + 20) { flakes[i] = newFlake(false); continue; }
+                    f.melting = true;
+                }
+            }
+            const a = f.fade;
+            if (f.z >= 0.78) {
+                ctx.fillStyle = `rgba(255,255,255,${(0.16 * a).toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.7, 0, TAU); ctx.fill();
+                ctx.fillStyle = `rgba(255,255,255,${(0.62 * a).toFixed(3)})`;
+            } else {
+                ctx.fillStyle = `rgba(255,255,255,${((f.z < 0.34 ? 0.7 : 0.92) * a).toFixed(3)})`;
+            }
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + 0.4 * a), 0, TAU); ctx.fill();
+        }
+    }
+
+    // snow that lands on the fox stays: good insulation keeps the warmth in
+    function trySettle(F, f, headDy) {
+        const cx = F.flip ? W - f.x : f.x;
+        let idx = maskAt(F, cx, f.y);
+        if (idx < 0) return;
+        let part = F.mask.part[idx];
+        if (part < 0) return;
+        let y = f.y;
+        if (part === 2) {
+            const i2 = maskAt(F, cx, f.y - headDy);
+            if (i2 < 0 || F.mask.part[i2] !== 2) return;
+            y = f.y - headDy; idx = i2;
+        }
+        const p = clamp(0.4 + 1.3 * F.mask.up[idx], 0, 1);
+        if (Math.random() > p) return;
+        settled.push({ x: cx, y, r: f.r * 0.9, part, born: clock });
+        if (settled.length > 420) settled.shift();
+        f.fade = 0; f.melting = true;
+        if (part === 2 && clock - twitch.last > 2.5 && Math.random() < 0.6) {
+            const near = Math.hypot(cx - F.ears[0].pivot[0], y - F.ears[0].pivot[1]) < Math.hypot(cx - F.ears[1].pivot[0], y - F.ears[1].pivot[1]) ? 0 : 1;
+            startTwitch(near, 0.15);
+        }
+    }
+
+    function startTwitch(ear, delay) {
+        twitch.ear = ear;
+        twitch.start = clock + (delay || 0);
+        twitch.last = twitch.start;
+        twitch.next = clock + 6 + Math.random() * 8;
+    }
+
+    function drawSettled(ctx, part) {
+        const sh = fox.pal.shadowDeep;
+        for (const s of settled) {
+            if (s.part !== part) continue;
+            const a = Math.min(1, (clock - s.born) * 3);
+            ctx.fillStyle = rgba(sh, 0.3 * a);
+            ctx.beginPath(); ctx.arc(s.x + 0.6, s.y + 1.1, s.r, 0, TAU); ctx.fill();
+            ctx.fillStyle = `rgba(255,255,255,${(0.95 * a).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+        }
+    }
+
+    // ─── breath in cold air ────────────────────────────────────────────────
+    function emitBreath() {
+        const F = fox;
+        const nx = F.flip ? W - F.nose[0] : F.nose[0];
+        const away = (F.flip ? 1 : -1);
+        for (let i = 0; i < 3; i++) {
+            puffs.push({ x: nx + away * 4, y: F.nose[1] + 6, vx: away * random(0.12, 0.3), vy: -random(0.2, 0.4), age: -i * 0.18, life: random(2.2, 3.0), r0: random(5, 9) });
+        }
+    }
+
+    function drawPuffs(ctx, dt) {
+        for (let i = puffs.length - 1; i >= 0; i--) {
+            const p = puffs[i];
+            p.age += dt;
+            if (p.age >= p.life) { puffs.splice(i, 1); continue; }
+            if (p.age < 0) continue;
+            p.x += p.vx * dt * 60 + params.wind * 0.2 * dt * 60; p.y += p.vy * dt * 60;
+            const t = p.age / p.life;
+            const r = p.r0 + 40 * (1 - Math.pow(1 - t, 2));
+            const a = 0.3 * Math.pow(1 - t, 1.6) * Math.min(1, p.age * 5);
+            const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+            g.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // UI CONTROL HANDLERS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const formatValue = (name, v) => (name === 'furDensity' || name === 'snowfall') ? String(Math.round(v)) : Number(v).toFixed(2);
+
+    function updateParam(paramName, value) {
+        params[paramName] = parseFloat(value);
+        document.getElementById(paramName + '-value').textContent = formatValue(paramName, params[paramName]);
+        if (REBUILD_PARAMS.has(paramName)) scheduleRebuild();
+        else if (paramName === 'snowfall') resizeSnow();
+    }
+
+    function updateColor(colorId, value) {
+        const idx = { color1: 0, color2: 1, color3: 2 }[colorId];
+        params.colorPalette[idx] = value;
+        document.getElementById(colorId + '-value').textContent = value;
+        scheduleRebuild();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SEED CONTROL FUNCTIONS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function updateSeedDisplay() {
+        document.getElementById('seed-input').value = params.seed;
+    }
+
+    const MAX_SEED = 999999999;
+
+    // A fox takes a few hundred ms to build. Seed buttons update the number at once and
+    // build once the clicking stops, so a burst of clicks costs one build instead of one per click.
+    function scheduleSeedBuild() {
+        clearTimeout(rebuildTimer);
+        rebuildTimer = setTimeout(initializeSystem, 120);
+    }
+
+    function updateSeed() {
+        const input = document.getElementById('seed-input');
+        const newSeed = Math.floor(Number(input.value));
+        if (Number.isFinite(newSeed) && newSeed >= 1) {
+            params.seed = Math.min(newSeed, MAX_SEED);
+            updateSeedDisplay();
+            scheduleSeedBuild();
+        } else {
+            updateSeedDisplay();
+        }
+    }
+
+    function previousSeed() {
+        params.seed = Math.max(1, params.seed - 1);
+        updateSeedDisplay();
+        scheduleSeedBuild();
+    }
+
+    function nextSeed() {
+        params.seed = params.seed >= MAX_SEED ? 1 : params.seed + 1;
+        updateSeedDisplay();
+        scheduleSeedBuild();
+    }
+
+    function randomSeedAndUpdate() {
+        params.seed = Math.floor(Math.random() * 999999) + 1;
+        updateSeedDisplay();
+        scheduleSeedBuild();
+    }
+
+    function resetParameters() {
+        params = JSON.parse(JSON.stringify(defaultParams));
+        for (const name of ['furDensity', 'furLength', 'fluffiness', 'tailCurl', 'snowfall', 'wind', 'breath']) {
+            document.getElementById(name).value = params[name];
+            document.getElementById(name + '-value').textContent = formatValue(name, params[name]);
+        }
+        ['color1', 'color2', 'color3'].forEach((id, i) => {
+            document.getElementById(id).value = params.colorPalette[i];
+            document.getElementById(id + '-value').textContent = params.colorPalette[i];
+        });
+        updateSeedDisplay();
+        initializeSystem();
+    }
+
+    window.addEventListener('load', function () {
+        updateSeedDisplay();
+    });
+</script>
+
+</body>
+</html>

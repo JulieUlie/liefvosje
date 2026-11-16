@@ -1,0 +1,11 @@
+// Cloudflare Worker-config voor liefvosje.julietous.workers.dev.
+// Publiceren met Wrangler: npx wrangler deploy vanuit deze map.
+// Alleen de map ./site wordt gepubliceerd; index.html is de pagina op het hoofdadres.
+{
+  "name": "liefvosje",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash"
+  }
+}
