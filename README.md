@@ -11,7 +11,19 @@ A red fox curled asleep in falling snow. Its coat is grown strand by strand from
 - **A living scene:** the coat grows in layer by layer. After that the fox breathes, an ear twitches, snow settles on its back, and footprints lead into the scene.
 - **Seeded:** the seed decides the proportions, curl direction, coat colour, tail wrap and track route. The same seed always gives the same fox.
 
-It is a single HTML page with canvas and vanilla JavaScript, and has no dependencies.
+It is a single HTML page with vanilla JavaScript on a [p5.js](https://p5js.org/) canvas (loaded from cdnjs), with Poppins and Lora from Google Fonts. There is no build step.
+
+**Share a fox:** the seed is kept in the address (`?seed=777`), so every fox can be bookmarked or sent on.
+
+## What's new in v3 (23 Nov 2026)
+
+- The seed lives in the URL: `?seed=N` opens that fox, and Prev / Next / Random update the address.
+- Colour pickers redraw while you drag, not only when the picker closes.
+- "Reset sliders" puts sliders and colours back but keeps the current seed.
+- Contrast: grey text and the white button labels now reach WCAG AA (4.5:1); colour pickers got a keyboard focus ring.
+- The canvas has an accessible name with the current seed; a clear message appears if p5.js cannot load.
+- On a phone, drawing pauses while the fox is scrolled out of view, to save battery.
+- A small smoke test suite (10 tests).
 
 ## Run locally
 
@@ -19,6 +31,17 @@ It is a single HTML page with canvas and vanilla JavaScript, and has no dependen
 python -m http.server --directory site
 ```
 
+## Tests
+
+10 smoke tests in `tests/`, using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
+
+```bash
+node --test tests/                                                  # serves ./site itself
+BASE_URL=https://liefvosje.julietous.workers.dev node --test tests/ # against the live site
+```
+
+The test file loads `@playwright/test` from a sibling app's install; with Playwright installed locally (`npm i -D @playwright/test`) change the `createRequire` line to a plain import.
+
 ## Deployment
 
-Static assets on Cloudflare Workers: `npx wrangler deploy`.
+Static assets on Cloudflare Workers: `npx wrangler deploy` (only `site/` is published).
