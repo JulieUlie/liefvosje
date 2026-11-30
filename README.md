@@ -15,6 +15,20 @@ It is a single HTML page with vanilla JavaScript on a [p5.js](https://p5js.org/)
 
 **Share a fox:** the seed is kept in the address (`?seed=777`), so every fox can be bookmarked or sent on.
 
+## Structure
+
+```
+site/index.html   The whole piece: page, controls and the p5.js sketch
+tests/            Smoke tests (Node test runner + Playwright Chromium)
+wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
+```
+
+## Why it is built this way
+
+- **One HTML file:** a generative artwork is a single sketch. Keeping it in one file makes it easy to read, share and host, with nothing to build.
+- **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
+- **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
+
 ## What's new in v3 (23 Nov 2026)
 
 - The seed lives in the URL: `?seed=N` opens that fox, and Prev / Next / Random update the address.
