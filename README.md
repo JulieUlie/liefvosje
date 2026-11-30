@@ -29,6 +29,10 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
 
+## What changed in v4 (30 Nov 2026): mobile polish
+
+Full-height layout uses `100dvh`, the home-bar safe area gets padding below 600px, and on touch screens buttons are 44px, the seed input 16px and the colour pickers 44x44.
+
 ## What's new in v3 (23 Nov 2026)
 
 - The seed lives in the URL: `?seed=N` opens that fox, and Prev / Next / Random update the address.

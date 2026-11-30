@@ -54,12 +54,14 @@
         background: linear-gradient(135deg, var(--anthropic-light) 0%, #f5f3ee 100%);
         background-color: var(--anthropic-light);
         min-height: 100vh;
+        min-height: 100dvh;
         color: var(--anthropic-dark);
     }
 
     .container {
         display: flex;
         min-height: 100vh;
+        min-height: 100dvh;
         padding-block: 20px;
         padding-left: max(16px, env(safe-area-inset-left, 0px));
         padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -323,6 +325,8 @@
         top: 20px;
         max-height: calc(100vh - 40px);
         max-width: min(1000px, calc(100vh - 40px));
+        max-height: calc(100dvh - 40px);
+        max-width: min(1000px, calc(100dvh - 40px));
     }
 
     #canvas-container canvas {
@@ -345,6 +349,14 @@
         .sidebar { width: 100%; }
         .canvas-area { order: -1; }
         #canvas-container { max-width: 100%; max-height: none; }
+        .container { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+    }
+
+    /* touch screens: 44px tap targets, 16px seed text so iOS does not zoom */
+    @media (pointer: coarse) {
+        .button { min-height: 44px; }
+        .seed-input { font-size: 16px; }
+        .color-picker-container input[type="color"] { width: 44px; height: 44px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
