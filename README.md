@@ -51,6 +51,8 @@ python -m http.server --directory site
 
 ## Tests
 
+GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
+
 10 smoke tests in `tests/`, using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
 
 ```bash
