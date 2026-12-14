@@ -26,4 +26,12 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Smoke tests
-        run: node --test tests/
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=tap.txt tests/smoke.test.mjs
+
+      # each failed test as an annotation, readable on the run page without opening the log
+      - name: Annotate failures
+        if: failure()
+        run: >
+          node -e "const t=require('fs').readFileSync('tap.txt','utf8');
+          for (const m of t.matchAll(/^\s*not ok \d+ - (.*)\n([\s\S]*?)(?=^\s*(?:ok|not ok) \d+|(?![\s\S]))/gm))
+          console.log('::error title=' + m[1].replace(/[,:]/g,' ') + '::' + m[2].replace(/\n/g,'%0A').slice(0,900));"
