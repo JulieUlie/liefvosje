@@ -41,7 +41,7 @@ Full-height layout uses `100dvh`, the home-bar safe area gets padding below 600p
 - Contrast: grey text and the white button labels now reach WCAG AA (4.5:1); colour pickers got a keyboard focus ring.
 - The canvas has an accessible name with the current seed; a clear message appears if p5.js cannot load.
 - On a phone, drawing pauses while the fox is scrolled out of view, to save battery.
-- A small smoke test suite (10 tests).
+- A small smoke test suite (10 tests) and 13 screen-format tests.
 
 ## Run locally
 
@@ -51,9 +51,11 @@ python -m http.server --directory site
 
 ## Tests
 
+**Screen formats (16 Dec 2026, 13 tests in `tests/smoke.test.mjs`, helpers in `tests/formats.mjs`):** The fox and its controls opens on the most used phones (Galaxy S24, iPhone SE, iPhone 15, Pixel 7, iPhone 15 Pro Max), tablets (iPad Mini, iPad upright and sideways) and desktop screens (1366×768 laptop, Full HD at 125% scaling, MacBook Air, Full HD, QHD). Screen by screen from top to bottom, each test checks that nothing scrolls sideways, no heading, button, link or form field is cut off at the edge, and on touch screens every button and field meets the WCAG 2.2 target size (24 px, or far enough from its neighbours). All 13 passed on the first run.
+
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-10 smoke tests in `tests/`, using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
+23 tests in `tests/` (10 smoke tests and 13 screen formats), using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
 
 ```bash
 node --test tests/                                                  # serves ./site itself

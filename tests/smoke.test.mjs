@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, extname } from 'node:path';
+import { FORMATS, fitProblems } from './formats.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(here, '../../applytrack/package.json'));
@@ -149,3 +150,22 @@ test('shows a clear message when p5.js cannot load', async () => {
     await page.waitForFunction(() => /did not load/.test(document.querySelector('.loading').textContent));
     await context.close();
 });
+
+// Screen formats: the most used phones, tablets and desktop screens (tests/formats.mjs). The fox is drawn, the
+// controls fit the screen and can be tapped, and nothing scrolls sideways.
+for (const f of FORMATS) {
+    test(`fits the screen: ${f.name}`, async () => {
+        const context = await browser.newContext(f.use);
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+        await page.goto(base + '/');
+        await page.waitForFunction(() => typeof fox !== 'undefined' && fox && document.querySelector('#canvas-container canvas'));
+        const box = await page.locator('#canvas-container').boundingBox();
+        assert.ok(box.width > 100 && box.x >= 0 && box.x + box.width <= f.use.viewport.width + 1, `fox drawing ${JSON.stringify(box)}`);
+        assert.deepEqual(await fitProblems(page, f.touch), []);
+        assert.deepEqual(errors, []);
+        await context.close();
+    });
+}

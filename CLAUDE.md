@@ -11,7 +11,7 @@ Live: https://liefvosje.julietous.workers.dev
 ```
 site/index.html          The whole app: page, CSS, controls and the p5.js sketch (one file, ~74 KB)
 site/favicon.svg
-tests/smoke.test.mjs     10 smoke tests (node:test + Playwright Chromium)
+tests/smoke.test.mjs     10 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
 wrangler.jsonc           Cloudflare Workers static assets, publishes ./site only
 README.md                Public README (also pushed to GitHub); has a changelog per version
 liefvosje-philosophy.md  Artistic intent; read before changing the look or motion

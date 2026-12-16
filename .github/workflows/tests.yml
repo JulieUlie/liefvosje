@@ -1,6 +1,6 @@
 name: tests
 
-# Every push runs the 10 smoke tests (Node's test runner + Playwright's Chromium) against ./site, served locally.
+# Every push runs the 23 smoke and screen-format tests (Node's test runner + Playwright's Chromium) against ./site, served locally.
 # The tests borrow Playwright from a sibling folder (../applytrack, as on the author's machine), so it is installed there.
 on:
   push:
