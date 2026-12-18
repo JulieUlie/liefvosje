@@ -23,6 +23,8 @@ jobs:
           mkdir -p ../applytrack && cd ../applytrack
           echo '{"name":"playwright-host","private":true}' > package.json
           npm install --no-audit --no-fund @playwright/test
+          # the runner's Microsoft apt source sometimes answers 403, which breaks the browser's system packages; Chromium does not need it
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           npx playwright install --with-deps chromium
 
       - name: Smoke tests
@@ -30,7 +32,7 @@ jobs:
 
       # each failed test as an annotation, readable on the run page without opening the log
       - name: Annotate failures
-        if: failure()
+        if: failure() && hashFiles('tap.txt') != ''
         run: >
           node -e "const t=require('fs').readFileSync('tap.txt','utf8');
           for (const m of t.matchAll(/^\s*not ok \d+ - (.*)\n([\s\S]*?)(?=^\s*(?:ok|not ok) \d+|(?![\s\S]))/gm))
