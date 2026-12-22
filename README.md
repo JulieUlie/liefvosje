@@ -15,6 +15,10 @@ It is a single HTML page with vanilla JavaScript on a [p5.js](https://p5js.org/)
 
 **Share a fox:** the seed is kept in the address (`?seed=777`), so every fox can be bookmarked or sent on.
 
+## Performance (22 Dec 2026)
+
+p5.js loads without holding up the page (`defer`), so the text and controls appear first.
+
 ## Structure
 
 ```
