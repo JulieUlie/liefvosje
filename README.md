@@ -1,6 +1,6 @@
 # Liefvosje
 
-A red fox curled asleep in falling snow. Its coat is grown strand by strand from a spiral flow field, and every seed gives a different fox.
+One red fox, three times in the same winter wood: pouncing on a sound under the snow, walking, and curled up asleep. Its coat is grown strand by strand from a flow field, and every seed gives a different fox. Press **Alive** and the middle fox comes loose from the picture.
 
 **Live:** https://liefvosje.julietous.workers.dev
 
@@ -8,7 +8,7 @@ A red fox curled asleep in falling snow. Its coat is grown strand by strand from
 
 - **Fur as a flow field:** each strand follows a direction field shaped by the body. It spirals around the torso, runs along and fans out from the tail, and radiates from the nose. Noise at two scales groups strands into clumps, so the coat reads as fur rather than hatching.
 - **Volume without 3D:** signed distance fields describe the body. They supply pseudo-normals for warm and cold lighting, contact shadows and a rim light.
-- **A living scene:** the coat grows in layer by layer. After that the fox breathes, an ear twitches, snow settles on its back, and footprints lead into the scene.
+- **A living scene:** the coats grow in layer by layer. After that the sleeping fox breathes, ears twitch, eyes blink and snow settles on all three.
 - **Seeded:** the seed decides the proportions, curl direction, coat colour, tail wrap and track route. The same seed always gives the same fox.
 
 It is a single HTML page with vanilla JavaScript on a [p5.js](https://p5js.org/) canvas (loaded from cdnjs), with Poppins and Lora from Google Fonts. There is no build step.
@@ -32,6 +32,13 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **One HTML file:** a generative artwork is a single sketch. Keeping it in one file makes it easy to read, share and host, with nothing to build.
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
+
+## What's new in v5 (23 Dec 2026): one scene, three poses, and Alive
+
+- **One scene:** the picture fills the window and shows the same fox pouncing, walking and asleep, with the controls floating over the sky. The seed fixes the animal first (coat, build, ears, tail, direction); the pose then decides what it does. A seed still gives the same sleeping fox as in v4.
+- **Alive:** the middle fox is lifted out, leaving its outline in the snow, and the other two fade away. It then walks, sits and looks around by itself. Click or tap the snow and it hunts there: it listens, crouches, leaps and dives in nose first. The vole always gets away. "Back to art" or Escape restores the picture.
+- **A real gait:** each leg has three fur-covered bones, solved every frame so the paws stay planted. The hind foot steps into the print of the forefoot, as a real fox does.
+- **Small screens:** the foxes stand above each other and the sliders open from a button, so everything fits one screen.
 
 ## What changed in v4 (30 Nov 2026): mobile polish
 
@@ -59,7 +66,7 @@ python -m http.server --directory site
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-23 tests in `tests/` (10 smoke tests and 13 screen formats), using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
+27 tests in `tests/` (14 smoke tests and 13 screen formats), using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
 
 ```bash
 node --test tests/                                                  # serves ./site itself

@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A red fox curled asleep in falling snow, its coat grown strand by strand from a spiral flow field. Every seed is a different fox.">
+<meta name="description" content="One red fox three times in a winter wood, pouncing, walking and asleep, its coat grown strand by strand from a flow field. Every seed is a different fox.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Liefvosje">
 <meta property="og:title" content="Liefvosje">
-<meta property="og:description" content="A red fox curled asleep in falling snow, grown from a spiral flow field. Every seed is a different fox.">
+<meta property="og:description" content="One fox, three times in the snow: pouncing, walking and asleep. Press Alive and it comes loose from the art.">
 <meta property="og:url" content="https://liefvosje.julietous.workers.dev/">
-<meta property="og:image" content="https://liefvosje.julietous.workers.dev/og-20261116b.jpg">
-<meta property="og:image:secure_url" content="https://liefvosje.julietous.workers.dev/og-20261116b.jpg">
+<meta property="og:image" content="https://liefvosje.julietous.workers.dev/og-20261223.jpg">
+<meta property="og:image:secure_url" content="https://liefvosje.julietous.workers.dev/og-20261223.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Liefvosje: a red fox asleep in falling snow">
+<meta property="og:image:alt" content="Liefvosje: a red fox pouncing, walking and asleep in a snowy wood">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Liefvosje">
-<meta name="twitter:description" content="A red fox curled asleep in falling snow, grown from a spiral flow field.">
-<meta name="twitter:image" content="https://liefvosje.julietous.workers.dev/og-20261116b.jpg">
+<meta name="twitter:description" content="One fox, three times in the snow. Press Alive and it comes loose from the art.">
+<meta name="twitter:image" content="https://liefvosje.julietous.workers.dev/og-20261223.jpg">
 <title>Liefvosje</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
 <style>
-    /* Layout: sidebar of controls beside a square canvas; stacks canvas-first on phones. Single light look by design. */
+    /* One full-window scene with the controls floating over the sky. Single light look by design. */
     :root {
         --anthropic-dark: #141413;
         --anthropic-light: #faf9f5;
@@ -36,11 +36,11 @@
         --anthropic-orange: #d97757;
         --anthropic-blue: #6a9bcc;
         --anthropic-green: #788c5d;
-        --muted: #6b6960;                 /* 5.2:1 on the panel; was #8a887f (3.4:1) */
+        --muted: #5f5d55;                 /* over 5:1 on the see-through panel */
         --btn-orange: #b5532f;            /* button fills darkened so white labels reach 4.5:1 */
         --btn-blue: #41709f;
         --btn-green: #5e7148;
-        --panel: rgba(255, 255, 255, 0.95);
+        --panel: rgba(255, 255, 255, 0.9);
         --font-body: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
         --font-display: 'Lora', Georgia, 'Times New Roman', serif;
         --font-mono: 'Courier New', ui-monospace, monospace;
@@ -58,430 +58,173 @@
         color: var(--anthropic-dark);
     }
 
-    .container {
-        display: flex;
-        min-height: 100vh;
-        min-height: 100dvh;
-        padding-block: 20px;
-        padding-left: max(16px, env(safe-area-inset-left, 0px));
-        padding-right: max(16px, env(safe-area-inset-right, 0px));
-        gap: 20px;
+    .scene { position: fixed; inset: 0; overflow: hidden; background: #e9eef6; }
+    .scene canvas { display: block; width: 100% !important; height: 100% !important; object-fit: cover; }
+    .is-alive .scene { cursor: pointer; }
+    .loading { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 18px; color: var(--muted); }
+
+    /* the controls float over the sky */
+    .panel {
+        position: fixed; z-index: 2;
+        top: max(16px, env(safe-area-inset-top, 0px));
+        left: max(16px, env(safe-area-inset-left, 0px));
+        right: max(16px, env(safe-area-inset-right, 0px));
+        max-width: 1240px; margin-inline: auto;
+        max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+        overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+        padding: 12px 18px;
+        background: var(--panel); backdrop-filter: blur(10px);
+        border-radius: 12px; box-shadow: 0 8px 24px rgba(20, 20, 19, 0.14);
     }
-
-    .sidebar {
-        width: 320px;
-        flex-shrink: 0;
-        background: var(--panel);
-        backdrop-filter: blur(10px);
-        padding: 24px;
-        border-radius: 12px;
-        box-shadow: 0 10px 30px rgba(20, 20, 19, 0.1);
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
-        scrollbar-width: thin;
-        scrollbar-color: var(--anthropic-light-gray) transparent;
-    }
-
-    /* Desktop: the panel stays beside the canvas and scrolls on its own, so both line up top and bottom */
-    @media (min-width: 601px) {
-        .sidebar {
-            position: sticky;
-            top: 20px;
-            align-self: flex-start;
-            max-height: calc(100vh - 40px);
-            max-height: calc(100dvh - 40px);
-        }
-    }
-
-    .sidebar h1 {
-        font-family: var(--font-display);
-        font-size: 24px;
-        font-weight: 500;
-        color: var(--anthropic-dark);
-        margin-bottom: 8px;
-        text-wrap: balance;
-    }
-
-    .sidebar .subtitle {
-        color: var(--muted);
-        font-size: 14px;
-        margin-bottom: 32px;
-        line-height: 1.4;
-    }
-
-    .control-section { margin-bottom: 32px; }
-    /* one 32px gap between sections: the last item of a section adds no margin of its own */
-    .control-section:last-child,
-    .control-group:last-child,
-    .color-group:last-child { margin-bottom: 0; }
-
-    .control-section h3 {
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--anthropic-dark);
-        margin-bottom: 16px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .control-section h3::before {
-        content: '•';
-        color: var(--anthropic-orange);
-        font-weight: bold;
-    }
-
+    .bar { display: flex; align-items: center; gap: 8px; }
+    .bar h1 { font-family: var(--font-display); font-size: 24px; font-weight: 500; margin-right: auto; }
+    .bar .button { width: auto; }
     .seed-input {
-        width: 100%;
-        background: var(--anthropic-light);
-        padding: 12px;
-        border-radius: 8px;
-        font-family: var(--font-mono);
-        font-size: 14px;
-        margin-bottom: 12px;
-        border: 1px solid var(--anthropic-light-gray);
-        text-align: center;
-        color: var(--anthropic-dark);
+        width: 118px; padding: 8px 10px; text-align: center;
+        font-family: var(--font-mono); font-size: 14px; color: var(--anthropic-dark);
+        background: var(--anthropic-light); border: 1px solid var(--anthropic-light-gray); border-radius: 6px;
     }
+    .seed-input:focus { outline: none; border-color: var(--anthropic-orange); box-shadow: 0 0 0 2px rgba(217, 119, 87, 0.35); background: white; }
+    #alive-button { min-width: 108px; margin-left: 8px; }
+    #toggle-controls { display: none; }
+    .hint { font-size: 13px; line-height: 1.4; color: var(--muted); margin-top: 2px; }
 
-    .seed-input:focus {
-        outline: none;
-        border-color: var(--anthropic-orange);
-        box-shadow: 0 0 0 2px rgba(217, 119, 87, 0.1);
-        background: white;
-    }
-
-    .seed-controls {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 8px;
-    }
-
-    .regen-button { margin-bottom: 0; }
-
-    .control-group { margin-bottom: 14px; }
-
-    /* slider labels and colour labels share one style */
-    .control-group label,
-    .color-group label {
-        display: block;
-        font-size: 14px;
-        font-weight: 500;
-        line-height: 1.4;
-        color: var(--anthropic-dark);
-    }
-    .color-group label { margin-bottom: 6px; }
-
-    .slider-container {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
+    .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; margin-top: 10px; align-items: end; }
+    .sliders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 20px; }
+    .control-group label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; line-height: 1.4; }
+    .value-display { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .side { display: grid; gap: 10px; }
+    .colors { display: flex; gap: 14px; }
+    .color-group { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+    .color-group input[type="color"] { width: 32px; height: 32px; padding: 0; border: none; border-radius: 6px; background: none; cursor: pointer; }
+    .color-group input[type="color"]:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; }
+    .button-row { display: flex; gap: 8px; }
+    .button-row .button { flex: 1; }
 
     /* the input is a tall, invisible hit area; the 4px track is drawn inside it */
-    .slider-container input[type="range"] {
-        flex: 1;
-        min-width: 0;
-        height: 24px;
-        background: transparent;
-        outline: none;
-        cursor: pointer;
-        -webkit-appearance: none;
-        appearance: none;
-    }
-
-    .slider-container input[type="range"]::-webkit-slider-runnable-track {
-        height: 4px;
-        border-radius: 2px;
-        background: var(--anthropic-light-gray);
-    }
-
-    .slider-container input[type="range"]::-moz-range-track {
-        height: 4px;
-        border-radius: 2px;
-        background: var(--anthropic-light-gray);
-    }
-
-    .slider-container input[type="range"]::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 16px;
-        height: 16px;
-        margin-top: -6px;
-        background: var(--anthropic-orange);
-        border-radius: 50%;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .slider-container input[type="range"]::-webkit-slider-thumb:hover {
-        transform: scale(1.1);
-        background: #c86641;
-    }
-
-    .slider-container input[type="range"]::-moz-range-thumb {
-        width: 16px;
-        height: 16px;
-        background: var(--anthropic-orange);
-        border-radius: 50%;
-        border: none;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .slider-container input[type="range"]:focus-visible::-webkit-slider-thumb {
-        box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.35);
-    }
-
-    .slider-container input[type="range"]:focus-visible::-moz-range-thumb {
-        box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.35);
-    }
-
-    /* touch screens: a bigger thumb and a taller hit area */
-    @media (pointer: coarse) {
-        .slider-container input[type="range"] { height: 32px; }
-        .slider-container input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
-        .slider-container input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
-    }
-
-    .value-display {
-        font-family: var(--font-mono);
-        font-size: 12px;
-        color: var(--muted);
-        min-width: 6ch;
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .color-group { margin-bottom: 14px; }
-
-    .color-picker-container {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .color-picker-container input[type="color"] {
-        width: 32px;
-        height: 32px;
-        border: none;
-        border-radius: 6px;
-        cursor: pointer;
-        background: none;
-        padding: 0;
-    }
-
-    .color-picker-container input[type="color"]:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; }
-
-    .color-value {
-        font-family: var(--font-mono);
-        font-size: 12px;
-        color: var(--muted);
-    }
+    .control-group input[type="range"] { display: block; width: 100%; height: 24px; background: transparent; outline: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+    .control-group input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #d3d0c4; }
+    .control-group input::-moz-range-track { height: 4px; border-radius: 2px; background: #d3d0c4; }
+    .control-group input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; background: var(--anthropic-orange); border-radius: 50%; }
+    .control-group input::-moz-range-thumb { width: 16px; height: 16px; background: var(--anthropic-orange); border: none; border-radius: 50%; }
+    .control-group input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.45); }
+    .control-group input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.45); }
 
     .button {
-        background: var(--btn-orange);
-        color: white;
-        border: none;
-        padding: 10px 16px;
-        border-radius: 6px;
-        font-family: var(--font-body);
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        width: 100%;
+        width: 100%; padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap;
+        font-family: var(--font-body); font-size: 14px; font-weight: 500; color: white; background: var(--btn-orange);
+        transition: background 0.2s ease;
     }
-
-    .button:hover { background: #a14726; transform: translateY(-1px); }
-    .button:active { transform: translateY(0); }
+    .button:hover { background: #a14726; }
     .button:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; }
     .button.secondary { background: var(--btn-blue); }
     .button.secondary:hover { background: #365f88; }
     .button.tertiary { background: var(--btn-green); }
     .button.tertiary:hover { background: #52633e; }
 
-    .button-row { display: flex; gap: 8px; }
-    .button-row .button { flex: 1; }
-
-    .canvas-area {
-        flex: 1;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        min-width: 0;
+    /* small windows: one compact bar, the sliders open on request */
+    @media (max-width: 899px), (max-height: 599px) {
+        .bar h1 { flex: 1; font-size: 21px; }
+        #alive-button { margin-left: 0; min-width: 92px; }
+        .seed .seed-input { flex-basis: 90px; }
+        #toggle-controls { display: block; }
+        .controls { display: none; }
+        .panel.open .controls { display: grid; }
     }
-
-    #canvas-container {
-        width: 100%;
-        max-width: 1000px;
-        border-radius: 12px;
-        overflow: hidden;
-        box-shadow: 0 20px 40px rgba(20, 20, 19, 0.1);
-        background: #e9eef6;
-        aspect-ratio: 1 / 1;
-        position: sticky;
-        top: 20px;
-        max-height: calc(100vh - 40px);
-        max-width: min(1000px, calc(100vh - 40px));
-        max-height: calc(100dvh - 40px);
-        max-width: min(1000px, calc(100dvh - 40px));
+    @media (max-width: 899px) {
+        .controls { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .colors { justify-content: space-between; }
     }
-
-    #canvas-container canvas {
-        display: block;
-        width: 100% !important;
-        height: 100% !important;
+    @media (max-height: 599px) { .panel { padding-block: 8px; } .hint { display: none; } .is-alive .hint { display: block; } }
+    @media (max-width: 599px) {
+        .bar { flex-wrap: wrap; }
+        .panel { top: max(10px, env(safe-area-inset-top, 0px)); left: 10px; right: 10px; padding: 10px 12px; }
+        .bar h1 { flex-basis: 30%; }
+        .bar .seed { order: 3; flex: 1 0 100%; min-width: 0; }
+        .seed .button { padding-inline: 10px; }
+        .hint { display: none; }
+        .is-alive .hint { display: block; }
     }
-
-    .loading {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        font-size: 18px;
-        color: var(--muted);
-    }
-
-    @media (max-width: 600px) {
-        .container { flex-direction: column; }
-        .sidebar { width: 100%; }
-        .canvas-area { order: -1; }
-        #canvas-container { max-width: 100%; max-height: none; }
-        .container { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
-    }
+    .seed { display: flex; gap: 8px; }
+    .seed .seed-input { flex: 1 1 118px; min-width: 60px; }
 
     /* touch screens: 44px tap targets, 16px seed text so iOS does not zoom */
     @media (pointer: coarse) {
         .button { min-height: 44px; }
-        .seed-input { font-size: 16px; }
-        .color-picker-container input[type="color"] { width: 44px; height: 44px; }
+        .seed-input { font-size: 16px; min-height: 44px; }
+        .color-group input[type="color"] { width: 44px; height: 44px; }
+        .control-group input[type="range"] { height: 32px; }
+        .control-group input::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+        .control-group input::-moz-range-thumb { width: 22px; height: 22px; }
     }
-
-    @media (prefers-reduced-motion: reduce) {
-        .button, .slider-container input[type="range"]::-webkit-slider-thumb { transition: none; }
-        .button:hover { transform: none; }
-    }
+    @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
 </style>
 </head>
 <body>
 
-<div class="container">
-    <div class="sidebar">
+<div class="scene" id="canvas-container" role="img" aria-label="One red fox three times in falling snow: pouncing, walking and asleep, seed 12345">
+    <div class="loading" role="status">Growing a coat…</div>
+</div>
+
+<div class="panel" id="panel">
+    <div class="bar">
         <h1>Liefvosje</h1>
-        <div class="subtitle">A red fox curled asleep in falling snow, its coat grown strand by strand from a spiral flow field. Every seed is a different fox.</div>
-
-        <div class="control-section">
-            <h3>Seed</h3>
+        <div class="seed" role="group" aria-label="Seed">
+            <button class="button secondary" onclick="previousSeed()">← Prev</button>
             <input type="number" id="seed-input" class="seed-input" value="12345" min="1" max="999999999" step="1" inputmode="numeric" aria-label="Seed" onchange="updateSeed()">
-            <div class="seed-controls">
-                <button class="button secondary" onclick="previousSeed()">← Prev</button>
-                <button class="button secondary" onclick="nextSeed()">Next →</button>
-            </div>
-            <button class="button tertiary regen-button" onclick="randomSeedAndUpdate()">↻ Random</button>
+            <button class="button secondary" onclick="nextSeed()">Next →</button>
+            <button class="button tertiary" onclick="randomSeedAndUpdate()">↻ Random</button>
         </div>
-
-        <div class="control-section">
-            <h3>Parameters</h3>
-
+        <button class="button" id="alive-button" aria-pressed="false" aria-describedby="alive-hint" onclick="toggleAlive()">Alive</button>
+        <button class="button secondary" id="toggle-controls" aria-expanded="false" aria-controls="controls" onclick="toggleControls()">Sliders</button>
+    </div>
+    <p class="hint" id="alive-hint" role="status"></p>
+    <div class="controls" id="controls">
+        <div class="sliders">
             <div class="control-group">
-                <label for="furDensity">Fur density</label>
-                <div class="slider-container">
-                    <input type="range" id="furDensity" min="6000" max="26000" step="1000" value="14000" oninput="updateParam('furDensity', this.value)">
-                    <span class="value-display" id="furDensity-value">14000</span>
-                </div>
+                <label for="furDensity">Fur density <span class="value-display" id="furDensity-value">14000</span></label>
+                <input type="range" id="furDensity" min="6000" max="26000" step="1000" value="14000" oninput="updateParam('furDensity', this.value)">
             </div>
-
             <div class="control-group">
-                <label for="furLength">Fur length</label>
-                <div class="slider-container">
-                    <input type="range" id="furLength" min="0.6" max="1.6" step="0.05" value="1" oninput="updateParam('furLength', this.value)">
-                    <span class="value-display" id="furLength-value">1.00</span>
-                </div>
+                <label for="furLength">Fur length <span class="value-display" id="furLength-value">1.00</span></label>
+                <input type="range" id="furLength" min="0.6" max="1.6" step="0.05" value="1" oninput="updateParam('furLength', this.value)">
             </div>
-
             <div class="control-group">
-                <label for="fluffiness">Fluffiness</label>
-                <div class="slider-container">
-                    <input type="range" id="fluffiness" min="0" max="1" step="0.05" value="0.5" oninput="updateParam('fluffiness', this.value)">
-                    <span class="value-display" id="fluffiness-value">0.50</span>
-                </div>
+                <label for="fluffiness">Fluffiness <span class="value-display" id="fluffiness-value">0.50</span></label>
+                <input type="range" id="fluffiness" min="0" max="1" step="0.05" value="0.5" oninput="updateParam('fluffiness', this.value)">
             </div>
-
             <div class="control-group">
-                <label for="tailCurl">Tail curl</label>
-                <div class="slider-container">
-                    <input type="range" id="tailCurl" min="0.8" max="1.2" step="0.02" value="1" oninput="updateParam('tailCurl', this.value)">
-                    <span class="value-display" id="tailCurl-value">1.00</span>
-                </div>
+                <label for="tailCurl">Tail curl <span class="value-display" id="tailCurl-value">1.00</span></label>
+                <input type="range" id="tailCurl" min="0.8" max="1.2" step="0.02" value="1" oninput="updateParam('tailCurl', this.value)">
             </div>
-
             <div class="control-group">
-                <label for="snowfall">Snowfall</label>
-                <div class="slider-container">
-                    <input type="range" id="snowfall" min="0" max="700" step="10" value="240" oninput="updateParam('snowfall', this.value)">
-                    <span class="value-display" id="snowfall-value">240</span>
-                </div>
+                <label for="snowfall">Snowfall <span class="value-display" id="snowfall-value">240</span></label>
+                <input type="range" id="snowfall" min="0" max="700" step="10" value="240" oninput="updateParam('snowfall', this.value)">
             </div>
-
             <div class="control-group">
-                <label for="wind">Wind</label>
-                <div class="slider-container">
-                    <input type="range" id="wind" min="-1.5" max="1.5" step="0.1" value="0.3" oninput="updateParam('wind', this.value)">
-                    <span class="value-display" id="wind-value">0.30</span>
-                </div>
+                <label for="wind">Wind <span class="value-display" id="wind-value">0.30</span></label>
+                <input type="range" id="wind" min="-1.5" max="1.5" step="0.1" value="0.3" oninput="updateParam('wind', this.value)">
             </div>
-
             <div class="control-group">
-                <label for="breath">Breathing</label>
-                <div class="slider-container">
-                    <input type="range" id="breath" min="0" max="2" step="0.1" value="1" oninput="updateParam('breath', this.value)">
-                    <span class="value-display" id="breath-value">1.00</span>
-                </div>
+                <label for="breath">Breathing <span class="value-display" id="breath-value">1.00</span></label>
+                <input type="range" id="breath" min="0" max="2" step="0.1" value="1" oninput="updateParam('breath', this.value)">
+            </div>
+            <div class="control-group">
+                <label for="pace">Pace when alive <span class="value-display" id="pace-value">1.00</span></label>
+                <input type="range" id="pace" min="0.2" max="2" step="0.1" value="1" oninput="updateParam('pace', this.value)">
             </div>
         </div>
-
-        <div class="control-section">
-            <h3>Colors</h3>
-
-            <div class="color-group">
-                <label for="color1">Coat</label>
-                <div class="color-picker-container">
-                    <input type="color" id="color1" value="#d4581f" oninput="updateColor('color1', this.value)">
-                    <span class="color-value" id="color1-value">#d4581f</span>
-                </div>
+        <div class="side">
+            <div class="colors">
+                <label class="color-group"><input type="color" id="color1" value="#d4581f" oninput="updateColor('color1', this.value)"> Coat</label>
+                <label class="color-group"><input type="color" id="color2" value="#fbf2e3" oninput="updateColor('color2', this.value)"> Cream</label>
+                <label class="color-group"><input type="color" id="color3" value="#b9c7e3" oninput="updateColor('color3', this.value)"> Shadow</label>
             </div>
-
-            <div class="color-group">
-                <label for="color2">Cream (cheeks, tail tip)</label>
-                <div class="color-picker-container">
-                    <input type="color" id="color2" value="#fbf2e3" oninput="updateColor('color2', this.value)">
-                    <span class="color-value" id="color2-value">#fbf2e3</span>
-                </div>
-            </div>
-
-            <div class="color-group">
-                <label for="color3">Snow shadow</label>
-                <div class="color-picker-container">
-                    <input type="color" id="color3" value="#b9c7e3" oninput="updateColor('color3', this.value)">
-                    <span class="color-value" id="color3-value">#b9c7e3</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="control-section">
-            <h3>Actions</h3>
             <div class="button-row">
                 <button class="button" onclick="regrow()">↻ Regrow</button>
                 <button class="button" onclick="resetParameters()" title="Sliders and colours back to their defaults; the seed stays">Reset sliders</button>
             </div>
-        </div>
-    </div>
-
-    <div class="canvas-area">
-        <div id="canvas-container" role="img" aria-label="A red fox asleep in falling snow, seed 12345">
-            <div class="loading" role="status">Growing a coat…</div>
         </div>
     </div>
 </div>
@@ -500,6 +243,7 @@
         snowfall: 240,
         wind: 0.3,
         breath: 1.0,
+        pace: 1.0,
         colorPalette: ['#d4581f', '#fbf2e3', '#b9c7e3']   // coat, cream, snow shadow
     };
     const defaultParams = JSON.parse(JSON.stringify(params));
@@ -514,14 +258,15 @@
     const GOLDEN_PITCH = Math.atan(Math.log(PHI) / (Math.PI / 2));   // ≈ 17.03°
     const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const DPR = (window.devicePixelRatio || 1) > 1.2 ? 1.5 : 1;
+    let RES = 1;                         // layer pixels per unit, set for the size the foxes are shown at
     const GROW_FRAMES = 96;
     const BASE_DENSITY = 0.05;          // strands per px² at furDensity 14000
 
-    let fox = null;                      // geometry, palette, layers for the current seed
-    let flakes = [], settled = [], puffs = [];
+    let fox = null;                      // the middle, walking fox; foxes holds all three
+    let flakes = [], puffs = [];
     let growFrame = 0;
     let clock = 0, breathPhase = -Math.PI / 2, prevBreathCos = 0;
-    let twitch = { ear: -1, start: -10, next: 6, last: -10 };
+    let twitch = { ear: -1, pose: 'sleeping', start: -10, next: 6, last: -10 };
     let rebuildTimer = null;
     const tmp = { x: 0, y: 0 }, hq = { u: 0, v: 0 }, lt = { x: 0, y: 0 };
 
@@ -586,14 +331,29 @@
     // ═══════════════════════════════════════════════════════════════════════
 
     function setup() {
-        pixelDensity(DPR);
-        const canvas = createCanvas(W, H);
+        measure();
+        pixelDensity(PX);
+        const canvas = createCanvas(VW, VH);
         canvas.parent('canvas-container');
         noiseDetail(3, 0.45);
         initializeSystem();
         const loading = document.querySelector('.loading');
         if (loading) loading.hidden = true;
     }
+
+    // another window size: same foxes, new arrangement (a phone's address bar sliding away does not count)
+    let resizeTimer = null, sized = [window.innerWidth, window.innerHeight];
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            const w = window.innerWidth, h = window.innerHeight;
+            if (!foxes || (w === sized[0] && Math.abs(h - sized[1]) < 120 && w < 900)) return;
+            sized = [w, h];
+            endAlive(); measure();
+            pixelDensity(PX); resizeCanvas(VW, VH, true);
+            layout(); buildBackdrop(); initSnow();
+        }, 180);
+    });
 
     // p5's generator is an LCG, so neighbouring integer seeds start out correlated; scramble them first
     function hashSeed(n) {
@@ -603,30 +363,40 @@
         return (h ^ (h >>> 16)) >>> 0;
     }
 
-    function initializeSystem() {
-        clearTimeout(rebuildTimer);          // a direct build makes any pending one redundant
+    function seedRandom() {
         randomSeed(hashSeed(params.seed));
         noiseSeed(hashSeed(params.seed + 7919));
-        if (fox) disposeFox(fox);
-        fox = buildFox();
+    }
+
+    function initializeSystem() {
+        clearTimeout(rebuildTimer);          // a direct build makes any pending one redundant
+        endAlive();
+        if (foxes) for (const k in foxes) disposeFox(foxes[k]);
+        RES = clamp(PX * 0.85, 0.6, 1.5);
+        foxes = {};
+        for (const pose of ['pouncing', 'walking', 'sleeping']) { seedRandom(); foxes[pose] = buildFox(pose); }
+        fox = foxes.walking;
+        layout();
+        buildBackdrop();
         initSnow();
-        settled = [];
+        spray = [];
         puffs = [];
         growFrame = REDUCED ? GROW_FRAMES : 0;
         if (REDUCED) growStep(1);
     }
+    const allFoxes = () => Object.values(foxes);
 
     function regrow() {
         if (!fox) return;
-        for (const L of fox.layers) { L.ctx.save(); L.ctx.setTransform(1, 0, 0, 1, 0, 0); L.ctx.clearRect(0, 0, L.cv.width, L.cv.height); L.ctx.restore(); L.done = 0; }
-        settled = [];
+        endAlive();
+        for (const F of allFoxes()) { F.settled = []; for (const L of F.layers) { L.ctx.save(); L.ctx.setTransform(1, 0, 0, 1, 0, 0); L.ctx.clearRect(0, 0, L.cv.width, L.cv.height); L.ctx.restore(); L.done = 0; } }
         growFrame = REDUCED ? GROW_FRAMES : 0;
         if (REDUCED) growStep(1);
     }
 
     function scheduleRebuild() {
         clearTimeout(rebuildTimer);
-        rebuildTimer = setTimeout(initializeSystem, 220);
+        rebuildTimer = setTimeout(() => initializeSystem(), 220);
     }
 
     function draw() {
@@ -635,28 +405,44 @@
         if (growFrame < GROW_FRAMES) { growFrame++; growStep(easeGrow(growFrame / GROW_FRAMES)); }
 
         const ctx = drawingContext;
-        const F = fox;
-        ctx.drawImage(F.bg, 0, 0, W, H);
+        const grown = growFrame >= GROW_FRAMES;
+        if (aliveWaiting && grown) startAlive();
+        ctx.drawImage(backdrop, 0, 0, VW, VH);
         drawGlints(ctx);
         drawFlakes(ctx, 0, 0.34, dt);
 
         // breathing
-        const bp = params.breath;
+        const bp = params.breath, sleeper = actorOf('sleeping');
         if (bp > 0) breathPhase += dt * TAU * bp / 4.6;
         const br = Math.sin(breathPhase) * Math.min(1, bp * 1.5);
         const bc = Math.cos(breathPhase);
-        if (bp > 0 && !REDUCED && prevBreathCos > 0 && bc <= 0 && growFrame >= GROW_FRAMES) emitBreath();
+        if (bp > 0 && !REDUCED && prevBreathCos > 0 && bc <= 0 && grown) {
+            if (!alive) emitBreath(...toScene(sleeper, ...sleeper.F.nose), sleeper.side, sleeper.s);
+            else if (alive.mode === 'idle' || alive.mode === 'walk') emitBreath(alive.X + alive.face * fox.nose[0] * alive.k / fox.K, alive.Y + fox.nose[1] * alive.k / fox.K, alive.dir, alive.k / fox.K);
+        }
         prevBreathCos = bc;
-        const headDy = -0.011 * F.S * br;
+        const headDy = -0.011 * sleeper.F.S * br;
 
         // ear twitch
-        if (!REDUCED && clock > twitch.next && growFrame >= GROW_FRAMES) startTwitch(Math.random() < 0.5 ? 0 : 1);
+        if (!REDUCED && clock > twitch.next && grown) startTwitch(Math.random() < 0.5 ? 0 : 1, 0, alive ? 'walking' : actors[Math.floor(Math.random() * 3)].F.pose);
         let twAngle = 0;
         const k = (clock - twitch.start) / 0.55;
         if (k >= 0 && k < 1) twAngle = 0.24 * Math.sin(TAU * 2 * k) * (1 - k) * (1 - k);
 
+        if (alive) {
+            const adt = dt * (alive.goingHome ? Math.max(1, params.pace) : params.pace);
+            if (updateAlive(alive, adt)) endAlive();
+            else { drawAlive(ctx, alive, twitch.pose === 'walking' ? twAngle : 0); drawSpray(ctx, adt); }
+        }
+        if (!alive) for (const a of actors) drawActor(ctx, a, br, headDy, twitch.pose === a.F.pose ? twAngle : 0);
+
+        drawPuffs(ctx, dt);
+        drawFlakes(ctx, 0.34, 0.78, dt);
+        drawFlakes(ctx, 0.78, 1.01, dt);
+    }
+
+    function drawSleeper(F, ctx, br, headDy, twAngle) {
         ctx.save();
-        if (F.flip) { ctx.translate(W, 0); ctx.scale(-1, 1); }
 
         // body breathes around its lower edge
         const B = F.body;
@@ -665,11 +451,11 @@
         ctx.scale(1 + 0.006 * br, 1 + 0.016 * br);
         ctx.translate(-B.cx, -(B.cy + B.ry));
         blit(ctx, F.layerBody);
-        drawSettled(ctx, 0, 0);
+        drawSettled(ctx, F, 0);
         ctx.restore();
 
         blit(ctx, F.layerTail);
-        drawSettled(ctx, 1, 0);
+        drawSettled(ctx, F, 1);
 
         for (let i = 0; i < 2; i++) {
             const E = F.ears[i];
@@ -683,16 +469,12 @@
         ctx.save();
         ctx.translate(0, headDy);
         blit(ctx, F.layerHead);
-        drawSettled(ctx, 2, 0);
+        drawSettled(ctx, F, 2);
         ctx.restore();
-        ctx.restore();   // flip
-
-        drawPuffs(ctx, dt);
-        drawFlakes(ctx, 0.34, 0.78, dt, headDy);
-        drawFlakes(ctx, 0.78, 1.01, dt);
+        ctx.restore();
     }
 
-    function blit(ctx, L) { ctx.drawImage(L.cv, L.x, L.y, L.cv.width / DPR, L.cv.height / DPR); }
+    function blit(ctx, L) { ctx.drawImage(L.cv, L.x, L.y, L.cv.width / RES, L.cv.height / RES); }
     const easeGrow = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -722,8 +504,9 @@
         };
     }
 
-    function buildFox() {
-        const F = {};
+    // The seed fixes the animal first (the draws up to F.peek, in this order), then the pose decides what it does.
+    function buildFox(pose) {
+        const F = { pose, settled: [] };
         const S = F.S = 362 * random(0.96, 1.04);
         const C = F.C = { x: 600 + random(-14, 14), y: 600 + random(-6, 10) };
         F.flip = random() < 0.5;
@@ -783,6 +566,7 @@
         });
         F.peek = random() < 0.16 ? (random() < 0.5 ? -1 : 1) : 0;
         F.nose = F.fromHead(0, 0.5);
+        if (pose !== 'sleeping') return buildAwake(F, { plump: body.ry / (0.57 * S), thick, head: head.s / (0.42 * S), earSize, earSpread });
 
         // ── parts → strands → layers ──
         const parts = makeParts(F);
@@ -795,14 +579,11 @@
         F.layerHead.ops.push(ctx => drawFace(F, ctx));
 
         buildMask(F, parts);
-        F.bg = buildBackground(F);
-        buildGlints(F);
         return F;
     }
 
     function disposeFox(F) {
         for (const L of F.layers) { L.cv.width = 1; L.cv.height = 1; }
-        F.bg.width = 1; F.bg.height = 1;
     }
 
     function headLocalSdf(u, v) {
@@ -1017,11 +798,11 @@
         const [x0, y0, x1, y1] = part.box;
         const n = Math.round((x1 - x0) * (y1 - y0) * part.density * BASE_DENSITY * params.furDensity / 14000 * 0.5);
         const q = {}, q2 = {};
-        const L = F.L, L2 = F.L2, fl = params.fluffiness;
+        const L = F.L, L2 = F.L2, fl = params.fluffiness * (part.calm || 1);
         for (let i = 0; i < n; i++) {
             const x = random(x0, x1), y = random(y0, y1);
             const d = part.sdf(x, y, q);
-            if (d > 2) continue;
+            if (d > (part.calm ? 0 : 2)) continue;
             if (part.hidden && part.hidden(x, y, q)) continue;
             const roll = random();
             const pass = roll < 0.34 ? 0 : roll < 0.9 ? 1 : 2;
@@ -1036,7 +817,7 @@
             const nl = Math.hypot(nrm[0], nrm[1]) || 1;
             const facing = Math.max(0, (nrm[0] * L2[0] + nrm[1] * L2[1]) / nl);
             let col = shade(F, base, nrm, diffuse, ao);
-            col = mix(col, F.pal.rim, 0.55 * edge * facing * facing);
+            col = mix(col, F.pal.rim, 0.55 * edge * facing * facing * (part.rim ? part.rim(x, y) : 1));
             col = mul(col, 1 + (random() - 0.5) * 0.14);
             if (pass === 0) col = mul(col, 0.74);
             if (pass === 2) col = mix(col, F.pal.rim, 0.3);
@@ -1061,7 +842,7 @@
     function integrate(part, x, y, len, steps, bend, ox, oy, q) {
         const pts = new Float32Array((steps + 1) * 2);
         pts[0] = x; pts[1] = y;
-        const h = len / steps, fl = params.fluffiness, nz = part.nz;
+        const h = len / steps, fl = params.fluffiness * (part.calm || 1), nz = part.nz;
         for (let k = 1; k <= steps; k++) {
             part.dir(x, y, tmp, q);
             const a = Math.atan2(tmp.y + oy, tmp.x + ox)
@@ -1098,9 +879,9 @@
         const x0 = Math.floor(clamp(part.box[0], -60, W)), y0 = Math.floor(clamp(part.box[1], -60, H));
         const x1 = Math.ceil(clamp(part.box[2], 0, W + 60)), y1 = Math.ceil(clamp(part.box[3], 0, H + 60));
         const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.ceil((x1 - x0) * DPR)); cv.height = Math.max(1, Math.ceil((y1 - y0) * DPR));
+        cv.width = Math.max(1, Math.ceil((x1 - x0) * RES)); cv.height = Math.max(1, Math.ceil((y1 - y0) * RES));
         const ctx = cv.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, -x0 * DPR, -y0 * DPR);
+        ctx.setTransform(RES, 0, 0, RES, -x0 * RES, -y0 * RES);
         const L = { cv, ctx, x: x0, y: y0, ops: [], done: 0 };
         L.ops.push(c => undercoat(F, part, c));
         for (const s of makeStrands(F, part)) L.ops.push(s);
@@ -1110,11 +891,11 @@
 
     function undercoat(F, part, ctx) {
         const [x0, y0, x1, y1] = part.box;
-        const st = 3, q = {}, L = F.L;
+        const st = part.step || (part.calm ? 1.5 : 3), inset = part.inset || 3, q = {}, L = F.L;
         for (let y = y0; y < y1; y += st) {
             for (let x = x0; x < x1; x += st) {
                 const d = part.sdf(x, y, q);
-                if (d > -3) continue;
+                if (d > -inset) continue;
                 if (part.hidden && part.hidden(x, y, q)) continue;
                 const base = part.coat(x, y, q, true);
                 if (!base) continue;
@@ -1128,7 +909,7 @@
     }
 
     function growStep(frac) {
-        for (const L of fox.layers) {
+        for (const F of allFoxes()) for (const L of F.layers) {
             const target = Math.min(L.ops.length, Math.ceil(frac * L.ops.length));
             const ctx = L.ctx;
             ctx.lineJoin = 'round';
@@ -1246,73 +1027,6 @@
     // THE SNOWFIELD
     // ═══════════════════════════════════════════════════════════════════════
 
-    function buildBackground(F) {
-        const { pal, S, C, body } = F;
-        const cv = document.createElement('canvas');
-        cv.width = Math.ceil(W * DPR); cv.height = Math.ceil(H * DPR);
-        const ctx = cv.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-        const top = mix(pal.sky, pal.snowLight, 0.4), bot = mix(pal.sky, pal.snowLight, 0.84);
-        const lg = ctx.createLinearGradient(0, 0, 0, H);
-        lg.addColorStop(0, rgba(top, 1)); lg.addColorStop(0.55, rgba(mix(top, bot, 0.65), 1)); lg.addColorStop(1, rgba(bot, 1));
-        ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
-
-        // wind-shaped drifts: a lit crest with a soft shadow on its lee side
-        const ridges = 9;
-        for (let k = 0; k < ridges; k++) {
-            const y0 = lerp(-30, H + 30, (k + random(0.15, 0.85)) / ridges);
-            const amp = random(18, 46), tilt = random(-0.08, 0.08), span0 = random(-0.2, 0.4), span1 = random(0.6, 1.2);
-            const segs = 60, pts = [];
-            for (let s = 0; s <= segs; s++) {
-                const x = s / segs * (W + 80) - 40;
-                pts.push([x, y0 + (noise(x * 0.0019, k * 7.3) - 0.5) * 2 * amp + tilt * (x - W / 2)]);
-            }
-            // one continuous stroke per offset, its fade along the ridge carried by a horizontal gradient
-            const env = t => smooth(span0, span0 + 0.18, t) * (1 - smooth(span1 - 0.18, span1, t));
-            const ridgeStroke = (dy, col, a, lw) => {
-                const g = ctx.createLinearGradient(-40, 0, W + 40, 0);
-                for (let s = 0; s <= 10; s++) g.addColorStop(s / 10, rgba(col, a * env(s / 10)));
-                ctx.strokeStyle = g; ctx.lineWidth = lw;
-                ctx.beginPath();
-                pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy));
-                ctx.stroke();
-            };
-            ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-            for (let j = 1; j <= 12; j++) ridgeStroke(j * 2.4, pal.shadowDeep, 0.055 * (1 - j / 13), 3);
-            ridgeStroke(-1, [255, 255, 255], 0.55, 1.6);
-        }
-
-        ctx.save();
-        if (F.flip) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-
-        // the warmth the fox gives off, barely there
-        softEllipse(ctx, C.x, C.y + 0.1 * S, 1.7 * S, 1.5 * S, pal.rim, 0.12);
-
-        // tracks: a red fox walks in an almost perfectly straight line, hind feet in the fore prints
-        drawTracks(F, ctx);
-
-        // cast shadow, offset away from the light
-        const sx = -F.L[0] * 0.22 * S;
-        softEllipse(ctx, C.x + 0.06 * S + sx, C.y + 0.42 * S, 1.2 * S, 0.62 * S, pal.shadowDeep, 0.4);
-        const T = F.tail;
-        for (let i = 0; i < T.n; i += 3) softEllipse(ctx, T.x[i] + sx * 0.25, T.y[i] + T.r[i] * 0.75, T.r[i] * 1.25, T.r[i] * 0.7, pal.shadowDeep, 0.07);
-        softEllipse(ctx, body.hx + sx * 0.3, body.hy + body.hr * 0.6, body.hr * 1.2, body.hr * 0.6, pal.shadowDeep, 0.18);
-        ctx.restore();
-
-        // vignette
-        const vg = ctx.createRadialGradient(W / 2, H * 0.52, W * 0.32, W / 2, H * 0.52, W * 0.86);
-        vg.addColorStop(0, rgba(pal.sky, 0)); vg.addColorStop(1, rgba(pal.shadowDeep, 0.34));
-        ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-
-        // grain
-        for (let i = 0; i < 9000; i++) {
-            ctx.fillStyle = random() < 0.5 ? `rgba(255,255,255,${random(0.05, 0.16).toFixed(3)})` : rgba(pal.shadowDeep, random(0.03, 0.08));
-            ctx.fillRect(random(W), random(H), 1.2, 1.2);
-        }
-        return cv;
-    }
-
     function softEllipse(ctx, x, y, rx, ry, col, a) {
         ctx.save();
         ctx.translate(x, y); ctx.scale(1, ry / rx);
@@ -1323,62 +1037,17 @@
         ctx.restore();
     }
 
-    function drawTracks(F, ctx) {
-        const { body, S, pal } = F;
-        const E = [body.cx + body.rx * 0.62, body.cy - body.ry * 0.62];
-        const fromTop = random() < 0.55;
-        const start = fromTop ? [random(W * 0.62, W * 1.02), -40] : [W + 40, random(H * 0.04, H * 0.42)];
-        const dx = E[0] - start[0], dy = E[1] - start[1], D = Math.hypot(dx, dy);
-        const ux = dx / D, uy = dy / D, px = -uy, py = ux;
-        const step = 78 * S / 335, n = Math.floor(D / step);
-        const ang = Math.atan2(uy, ux);
-        const sc = 1.9 * S / 335;
-        for (let i = 0; i <= n; i++) {
-            const t = i / n;
-            const wob = (noise(t * 2.5, 77.7) - 0.5) * 46 * (1 - t);
-            const side = (i % 2 ? 1 : -1) * 2.6;
-            const x = start[0] + dx * t + px * (wob + side), y = start[1] + dy * t + py * (wob + side);
-            if (F.bodySdf(x, y) < 14) continue;
-            const fresh = lerp(0.35, 1, t);
-            ctx.save();
-            ctx.translate(x, y); ctx.rotate(ang + random(-0.08, 0.08)); ctx.scale(sc, sc);
-            const pads = [[-2.2, 0, 4.3, 4.8], [6.4, -2.2, 2.3, 2.1], [6.4, 2.2, 2.3, 2.1], [3.0, -5.1, 2.1, 1.9], [3.0, 5.1, 2.1, 1.9]];
-            for (const [a, b, rx, ry] of pads) {
-                ctx.fillStyle = rgba(pal.shadowDeep, 0.1 * fresh);
-                ctx.beginPath(); ctx.ellipse(a, b, rx * 1.45, ry * 1.45, 0, 0, TAU); ctx.fill();
-                ctx.fillStyle = rgba(pal.shadowDeep, 0.26 * fresh);
-                ctx.beginPath(); ctx.ellipse(a + 0.3, b + 0.3, rx, ry, 0, 0, TAU); ctx.fill();
-                ctx.fillStyle = `rgba(255,255,255,${(0.35 * fresh).toFixed(3)})`;
-                ctx.beginPath(); ctx.ellipse(a - 0.5, b - 0.6, rx * 0.55, ry * 0.45, 0, 0, TAU); ctx.fill();
-            }
-            ctx.restore();
-        }
-    }
-
-    function buildGlints(F) {
-        F.glints = [];
-        let guard = 0;
-        while (F.glints.length < 150 && guard++ < 2000) {
-            const x = random(W), y = random(H);
-            const cx = F.flip ? W - x : x;
-            const idx = maskAt(F, cx, y);
-            if (idx >= 0 && F.mask.part[idx] >= 0) continue;
-            if (F.bodySdf(cx, y) < 30 || F.tailSdf(cx, y) < 30 || F.headSdf(cx, y) < 50) continue;
-            F.glints.push({ x, y, w: random(0.25, 0.9), ph: random(TAU), s: random(3, 7) });
-        }
-    }
-
     function drawGlints(ctx) {
         ctx.lineCap = 'round';
-        for (const g of fox.glints) {
+        for (const g of glints) {
             const b = Math.pow(Math.max(0, Math.sin(clock * g.w + g.ph)), 40);
             if (b < 0.03) continue;
-            const s = g.s * b;
+            const s = g.s * b, x = g.x;
             ctx.strokeStyle = `rgba(255,255,255,${(0.95 * b).toFixed(3)})`;
             ctx.lineWidth = 1.1;
-            ctx.beginPath(); ctx.moveTo(g.x - s, g.y); ctx.lineTo(g.x + s, g.y); ctx.moveTo(g.x, g.y - s); ctx.lineTo(g.x, g.y + s); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x - s, g.y); ctx.lineTo(x + s, g.y); ctx.moveTo(x, g.y - s); ctx.lineTo(x, g.y + s); ctx.stroke();
             ctx.fillStyle = `rgba(255,255,255,${b.toFixed(3)})`;
-            ctx.beginPath(); ctx.arc(g.x, g.y, 1.4, 0, TAU); ctx.fill();
+            ctx.beginPath(); ctx.arc(x, g.y, 1.4, 0, TAU); ctx.fill();
         }
     }
 
@@ -1386,10 +1055,10 @@
     function newFlake(initial) {
         const z = random();
         return {
-            z, x: random(-40, W + 40), y: initial ? random(-20, H) : random(-80, -10),
+            z, x: random(-40, VW + 40), y: initial ? random(-20, VH) : random(-80, -10),
             r: z < 0.34 ? lerp(0.8, 1.6, z / 0.34) : z < 0.78 ? lerp(1.6, 2.9, (z - 0.34) / 0.44) : lerp(3.2, 6.5, (z - 0.78) / 0.22),
             vy: lerp(0.45, 2.1, z), ph: random(TAU), sw: random(0.6, 1.6),
-            land: z < 0.78 ? random(H * 0.08, H * 1.02) : H + 40, fade: 1, melting: false
+            land: z < 0.78 ? random(lerp(HORIZON + 20, VH * 0.62, z), VH * 1.02) : VH + 40, fade: 1, melting: false
         };
     }
 
@@ -1403,9 +1072,9 @@
         if (flakes.length > params.snowfall) flakes.length = params.snowfall;
     }
 
-    function drawFlakes(ctx, z0, z1, dt, headDy) {
+    function drawFlakes(ctx, z0, z1, dt) {
         const k = dt * 60 * (REDUCED ? 0.35 : 1);
-        const F = fox;
+        const grown = growFrame >= GROW_FRAMES;
         for (let i = 0; i < flakes.length; i++) {
             const f = flakes[i];
             if (f.z < z0 || f.z >= z1) continue;
@@ -1415,10 +1084,10 @@
             } else {
                 f.x += (params.wind * (0.5 + f.z * 1.3) + Math.sin(clock * f.sw + f.ph) * 0.35 * (0.5 + f.z)) * k;
                 f.y += f.vy * k;
-                if (f.x < -50) f.x += W + 100; else if (f.x > W + 50) f.x -= W + 100;
-                if (f.y >= f.land) {
-                    if (f.z >= 0.34 && growFrame >= GROW_FRAMES) trySettle(F, f, headDy || 0);
-                    if (f.y > H + 20) { flakes[i] = newFlake(false); continue; }
+                if (f.x < -50) f.x += VW + 100; else if (f.x > VW + 50) f.x -= VW + 100;
+                if (grown && f.z >= 0.34 && f.z < 0.78 && Math.random() < 0.05 * k && catchFlake(f)) { f.fade = 0; f.melting = true; }
+                else if (f.y >= f.land) {
+                    if (f.y > VH + 20) { flakes[i] = newFlake(false); continue; }
                     f.melting = true;
                 }
             }
@@ -1435,39 +1104,30 @@
     }
 
     // snow that lands on the fox stays: good insulation keeps the warmth in
-    function trySettle(F, f, headDy) {
-        const cx = F.flip ? W - f.x : f.x;
-        let idx = maskAt(F, cx, f.y);
-        if (idx < 0) return;
-        let part = F.mask.part[idx];
-        if (part < 0) return;
-        let y = f.y;
-        if (part === 2) {
-            const i2 = maskAt(F, cx, f.y - headDy);
-            if (i2 < 0 || F.mask.part[i2] !== 2) return;
-            y = f.y - headDy; idx = i2;
-        }
-        const p = clamp(0.4 + 1.3 * F.mask.up[idx], 0, 1);
-        if (Math.random() > p) return;
-        settled.push({ x: cx, y, r: f.r * 0.9, part, born: clock });
-        if (settled.length > 420) settled.shift();
-        f.fade = 0; f.melting = true;
+    function trySettle(a, f, x, y) {
+        const F = a.F, idx = maskAt(F, x, y);
+        if (idx < 0) return false;
+        const part = F.mask.part[idx];
+        if (part < 0 || Math.random() > clamp(0.2 + 1.3 * F.mask.up[idx], 0, 1)) return false;
+        F.settled.push({ x, y, r: f.r * 0.8 / a.s, part, born: clock });
+        if (F.settled.length > 260) F.settled.shift();
         if (part === 2 && clock - twitch.last > 2.5 && Math.random() < 0.6) {
-            const near = Math.hypot(cx - F.ears[0].pivot[0], y - F.ears[0].pivot[1]) < Math.hypot(cx - F.ears[1].pivot[0], y - F.ears[1].pivot[1]) ? 0 : 1;
-            startTwitch(near, 0.15);
+            const d = i => Math.hypot(x - F.ears[i].pivot[0], y - F.ears[i].pivot[1]);
+            startTwitch(d(0) < d(1) ? 0 : 1, 0.15, 'sleeping');
         }
+        return true;
     }
 
-    function startTwitch(ear, delay) {
-        twitch.ear = ear;
+    function startTwitch(ear, delay, pose) {
+        twitch.ear = ear; twitch.pose = pose;
         twitch.start = clock + (delay || 0);
         twitch.last = twitch.start;
         twitch.next = clock + 6 + Math.random() * 8;
     }
 
-    function drawSettled(ctx, part) {
-        const sh = fox.pal.shadowDeep;
-        for (const s of settled) {
+    function drawSettled(ctx, F, part) {
+        const sh = F.pal.shadowDeep;
+        for (const s of F.settled) {
             if (s.part !== part) continue;
             const a = Math.min(1, (clock - s.born) * 3);
             ctx.fillStyle = rgba(sh, 0.3 * a);
@@ -1478,13 +1138,8 @@
     }
 
     // ─── breath in cold air ────────────────────────────────────────────────
-    function emitBreath() {
-        const F = fox;
-        const nx = F.flip ? W - F.nose[0] : F.nose[0];
-        const away = (F.flip ? 1 : -1);
-        for (let i = 0; i < 3; i++) {
-            puffs.push({ x: nx + away * 4, y: F.nose[1] + 6, vx: away * random(0.12, 0.3), vy: -random(0.2, 0.4), age: -i * 0.18, life: random(2.2, 3.0), r0: random(5, 9) });
-        }
+    function emitBreath(x, y, side, s) {
+        for (let i = 0; i < 3; i++) puffs.push({ x: x - side * 3, y: y + 4 * s, vx: -side * random(0.12, 0.3), vy: -random(0.15, 0.3), age: -i * 0.18, life: random(2.2, 3.0), r0: random(5, 9) * s, grow: 40 * s });
     }
 
     function drawPuffs(ctx, dt) {
@@ -1495,13 +1150,1050 @@
             if (p.age < 0) continue;
             p.x += p.vx * dt * 60 + params.wind * 0.2 * dt * 60; p.y += p.vy * dt * 60;
             const t = p.age / p.life;
-            const r = p.r0 + 40 * (1 - Math.pow(1 - t, 2));
+            const r = p.r0 + p.grow * (1 - Math.pow(1 - t, 2));
             const a = 0.3 * Math.pow(1 - t, 1.6) * Math.min(1, p.age * 5);
             const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
             g.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
             ctx.fillStyle = g;
             ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
         }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // AWAKE POSES: THE SAME FOX, WALKING AND POUNCING
+    // The seed has already fixed the animal (coat, build, ears, tail) by the time we get here.
+    // The body is modelled once in a rest frame, facing left, with K = shoulder-to-hip distance.
+    // Every limb segment is its own fur layer, and a small skeleton moves the layers each frame.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const RX = 600, RY = 560;            // where the rest frame sits on its layers
+    const TAIL_SEGS = 4;
+
+    // ─── 2D affine matrices [a b c d e f], same order as canvas transform() ──
+    const mMul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+    const mApply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    function mPlace(px, py, a, x, y) {   // rotate by a around (px, py), then carry that point to (x, y)
+        const c = Math.cos(a), s = Math.sin(a);
+        return [c, s, -s, c, x - c * px + s * py, y - s * px - c * py];
+    }
+    const mAbout = (px, py, a) => mPlace(px, py, a, px, py);
+    function mInv(m) {                   // rotations and translations only
+        return [m[0], m[2], m[1], m[3], -(m[0] * m[4] + m[1] * m[5]), -(m[2] * m[4] + m[3] * m[5])];
+    }
+
+    // a limb: a capsule whose radius changes along its length
+    function sdTaper(px, py, ax, ay, bx, by, ra, rb) {
+        const pax = px - ax, pay = py - ay, bax = bx - ax, bay = by - ay;
+        const h = clamp((pax * bax + pay * bay) / (bax * bax + bay * bay), 0, 1);
+        return Math.hypot(pax - bax * h, pay - bay * h) - (ra + (rb - ra) * h);
+    }
+
+    const LEGS = {
+        fore: { pivot: [-0.4, 0.08], len: [0.28, 0.28, 0.14], r: [[0.105, 0.064], [0.058, 0.041], [0.041, 0.038]], knee: -1 },
+        hind: { pivot: [0.4, 0.03], len: [0.29, 0.27, 0.21], r: [[0.17, 0.088], [0.08, 0.046], [0.045, 0.038]], knee: 1 }
+    };
+
+    function buildAwake(F, traits) {
+        const pouncing = F.pose === 'pouncing';
+        const K = F.K = (pouncing ? 236 : 352) * F.S / 362;
+        F.ground = pouncing ? 950 : 884;
+        F.traits = traits;
+        const at = (x, y) => [RX + x * K, RY + y * K];
+        const fur = K / 352;
+        const pal = F.pal, fl = params.fluffiness;
+        const plump = lerp(1, traits.plump, 0.9);
+        F.layers = [];
+
+        // pseudo-normals straight from the distance field: flat in the middle, turning away at the edge
+        const domed = (part, R) => (x, y, q) => {
+            if (q && q.n) return q.n;
+            const e = 1.5;
+            const gx = part.sdf(x + e, y) - part.sdf(x - e, y), gy = part.sdf(x, y + e) - part.sdf(x, y - e);
+            const g = norm2(gx, gy), m = clamp(1 + part.sdf(x, y) / R, 0, 0.98);
+            const n = norm3(g[0] * m, g[1] * m, Math.sqrt(1 - m * m) * 1.05);
+            if (q) q.n = n;
+            return n;
+        };
+        const bounce = n => 1 + 0.42 * smooth(0, 0.8, n[1]);        // snow throws light back up at chin, chest and belly
+        const fresh = (q, d) => { if (q) q.n = null; return d; };
+
+        // ── torso and neck, cut into a rear and a front half so the back can arch ──
+        const chest = at(-0.4, 0.015), mid = at(0.03, -0.015), hip = at(0.42, -0.005), nape = at(-0.74, -0.27), withers = at(-0.44, -0.05);
+        const rc = 0.225 * plump * K, rm = 0.178 * plump * K, rh = 0.196 * plump * K;
+        F.torsoSdf = (x, y) => {
+            const a = sdTaper(x, y, chest[0], chest[1], mid[0], mid[1], rc, rm);
+            const b = sdTaper(x, y, mid[0], mid[1], hip[0], hip[1], rm, rh);
+            const n = sdTaper(x, y, withers[0], withers[1], nape[0], nape[1], 0.185 * K, 0.145 * K);
+            return smin(smin(a, b, 0.12 * K), n, 0.12 * K);
+        };
+        const torso = side => {
+            const part = {
+                name: 'torso' + side, density: 1.25, width: 2.3 * fur + 0.3, nz: 1.7,
+                box: side < 0 ? [at(-1.05, 0)[0], at(0, -0.56)[1], at(0.24, 0)[0], at(0, 0.4)[1]] : [at(-0.2, 0)[0], at(0, -0.42)[1], at(0.76, 0)[0], at(0, 0.4)[1]],
+                sdf: (x, y, q) => fresh(q, F.torsoSdf(x, y)),
+                // the halves overlap and end raggedly, so the join disappears in the coat
+                hidden(x) {
+                    const u = (x - RX) / K;
+                    return side < 0 ? u > 0.1 - 0.12 * noise(x * 0.09, 3.1) : u < -0.1;
+                },
+                dir(x, y, o) {
+                    const u = (x - RX) / K, v = (y - RY) / K;
+                    const w = 1 - smooth(-0.66, -0.34, u);
+                    const n = norm2(lerp(1, 0.62, w), lerp(0.1 + 0.5 * smooth(0.02, 0.22, v), 0.8, w));
+                    o.x = n[0]; o.y = n[1];
+                },
+                coat(x, y, q) {
+                    const n = part.normal(x, y, q), u = (x - RX) / K;
+                    let c = mix(pal.coat, pal.deep, 0.75 * smooth(0.15, 0.9, -n[1]));
+                    c = mix(c, pal.pale, 0.45 * smooth(0.05, 0.6, n[1]));
+                    const belly = smooth(0.8, 0.95, n[1]) * smooth(-0.3, 0, u);
+                    const bib = smooth(0.12, 0.42, n[1] * 0.75 - n[0] * 0.66) * (1 - smooth(-0.56, -0.42, u));
+                    return mix(c, pal.cream, Math.max(belly * 0.7, bib));
+                },
+                ao: (x, y, q) => bounce(part.normal(x, y, q)) * (1 - 0.22 * Math.exp(-Math.hypot(x - at(-0.72, 0)[0], y - at(0, -0.16)[1]) / (0.1 * K))),
+                step: 2,
+                len: (x, y) => (20 + 9 * (1 - smooth(-0.6, -0.3, (x - RX) / K))) * fur
+            };
+            part.normal = domed(part, 0.2 * K);
+            return part;
+        };
+
+        // ── tail: grown straight along x, then bent joint by joint ──
+        const root = F.tailRoot = at(0.5, -0.07), TL = F.tailLen = 1.1 * K;
+        const tailR = u => K * traits.thick * (0.05 + 0.118 * Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.8))) * (1 - 0.4 * smooth(0.84, 1, u));
+        const tailSdf = (x, y) => {
+            const u = clamp((x - root[0]) / TL, 0, 1);
+            return (Math.hypot(x - root[0] - u * TL, y - root[1]) - tailR(u)) * 0.96;
+        };
+        const tailPart = i => {
+            const part = {
+                name: 'tail' + i, density: 1.25, width: 2.5 * fur + 0.2, nz: 3.3,
+                box: [root[0] + (i / TAIL_SEGS - 0.16) * TL, root[1] - 0.3 * K, root[0] + ((i + 1) / TAIL_SEGS + 0.12) * TL, root[1] + 0.3 * K],
+                sdf: (x, y, q) => fresh(q, tailSdf(x, y)),
+                hidden(x, y) {
+                    const u = (x - root[0]) / TL * TAIL_SEGS - i, rag = 0.22 * noise(y * 0.11, i * 5 + 2);
+                    return (i > 0 && u < -0.42) || (i < TAIL_SEGS - 1 && u > 1.12 + rag);
+                },
+                dir(x, y, o) {
+                    const r = tailR((x - root[0]) / TL) || 1;
+                    const n = norm2(1, (y - root[1]) / r * (0.3 + 0.45 * fl));
+                    o.x = n[0]; o.y = n[1];
+                },
+                coat(x, y, q, under) {
+                    const u = (x - root[0]) / TL, n = part.normal(x, y, q);
+                    let c = mix(pal.coat, pal.pale, 0.35 * smooth(0, 0.8, n[1]));
+                    c = mix(c, pal.deep, 0.4 * smooth(0.2, 0.9, -n[1]));
+                    c = mix(c, pal.tailDark, 0.5 * smooth(0.5, 0.66, u) * (1 - smooth(0.76, 0.82, u)));
+                    if (!under && u < 0.76 && random() < 0.08) c = mix(c, pal.dark, 0.5);
+                    return mix(c, pal.cream, smooth(0.77, 0.85, u));
+                },
+                ao: (x, y, q) => bounce(part.normal(x, y, q)),
+                len: x => (24 + 9 * smooth(0.1, 0.6, (x - root[0]) / TL)) * fur
+            };
+            part.normal = domed(part, 0.15 * K);
+            return part;
+        };
+
+        // ── legs: three segments each, hanging straight down in the rest frame ──
+        const legPart = (kind, i, far) => {
+            const spec = LEGS[kind], len = spec.len[i] * K, [ra, rb] = spec.r[i].map(r => r * K);
+            const o0 = [RX, RY];
+            const part = {
+                name: kind + i + far, density: i ? 3.6 : 2.6, calm: i ? 0.25 : 0.6, inset: i ? 1.5 : 0.035 * K, width: 1.7 * fur + 0.3, nz: 13.7 + i + (kind === 'hind' ? 5 : 0) + (far ? 9 : 0),
+                box: [RX - ra - 0.13 * K, RY - ra - 0.05 * K, RX + ra + 0.08 * K, RY + len + rb + 0.06 * K],
+                sdf(x, y, q) {
+                    let d = sdTaper(x, y, o0[0], o0[1], RX, RY + len - (i === 2 ? rb : 0), ra, rb);
+                    if (i === 2) d = smin(d, sdEllipse(x - RX + 0.035 * K, y - RY - len + 0.031 * K, 0.072 * K, 0.033 * K), 0.03 * K);   // the paw
+                    return fresh(q, d);
+                },
+                dir(x, y, o) { const n = norm2((x - RX) / ra * 0.22 + (i === 0 ? 0.3 : 0.05), 1); o.x = n[0]; o.y = n[1]; },
+                coat(x, y, q) {
+                    const t = clamp((y - RY) / len, 0, 1);
+                    // black stockings: from the elbow down in front, from the hock down behind
+                    const sock = kind === 'fore' ? (i === 0 ? 0.55 * smooth(0.7, 1.05, t) : i === 1 ? 0.55 + 0.4 * smooth(0, 0.4, t) : 0.95)
+                        : (i === 0 ? 0 : i === 1 ? 0.6 * smooth(0.5, 1, t) : 0.6 + 0.35 * smooth(0, 0.5, t));
+                    let c = mix(pal.coat, pal.pale, i === 0 ? 0.25 * smooth(0.2, 1, t) : 0.15);
+                    c = mix(c, mix(pal.dark, pal.deep, 0.12), sock);
+                    return far ? mix(mul(c, 0.66), pal.shadowDeep, 0.16) : c;
+                },
+                rim: (x, y) => far ? 0.15 : i === 0 ? smooth(0.55, 1, (y - RY) / len) : 0.6,
+                len: () => (i === 0 ? 17 : i === 1 ? 10 : 6) * fur
+            };
+            const dome = domed(part, Math.max(ra, rb));
+            // the top of the thigh and shoulder is lit like the flank it lies on
+            part.normal = (x, y, q) => {
+                const n = dome(x, y, q);
+                if (i > 0) return n;
+                const w = 0.9 * (1 - smooth(0.4, 1, (y - RY) / len));
+                return norm3(lerp(n[0], 0, w), lerp(n[1], 0.05, w), lerp(n[2], 1, w));
+            };
+            return part;
+        };
+
+        // ── head in profile ──
+        const hs = 0.31 * K * lerp(1, traits.head, 0.8), hc = at(-0.8, -0.37);
+        const head = F.head = { x: hc[0], y: hc[1], s: hs, tilt: 0 };
+        F.neckPivot = at(-0.72, -0.27);
+        F.toHead = (x, y, o) => { o.u = (x - head.x) / hs; o.v = (y - head.y) / hs; };
+        F.fromHead = (u, v) => [head.x + u * hs, head.y + v * hs];
+        const headPart = {
+            name: 'head', density: 4.4, calm: 0.35, inset: 1.5, width: 1.35 * fur + 0.25, nz: 5.3,
+            box: [head.x - 1.5 * hs, head.y - 0.95 * hs, head.x + 1.05 * hs, head.y + 1.05 * hs],
+            sdf(x, y, q) { const o = q || hq; F.toHead(x, y, o); return fresh(q, profileSdf(o.u, o.v) * hs); },
+            dir(x, y, o) {
+                F.toHead(x, y, hq);
+                const w = smooth(-0.1, 0.35, hq.u) * smooth(-0.15, 0.2, hq.v);       // the cheek ruff sweeps down and back
+                const a = norm2(hq.u + 1.25, hq.v - 0.24);
+                const n = norm2(lerp(a[0], 0.72, w), lerp(a[1], 0.62, w));
+                o.x = n[0]; o.y = n[1];
+            },
+            coat: (x, y, q) => profileCoat(pal, q.u, q.v),
+            ao: (x, y, q) => bounce(headPart.normal(x, y, q)) * (1 - 0.08 * smooth(0.3, 0.7, q.v)),
+            len: (x, y, q) => (6 + 13 * smooth(-0.15, 0.4, q.u) * smooth(-0.2, 0.2, q.v) + 5 * smooth(-0.35, 0.2, q.u)) * fur
+        };
+        headPart.normal = domed(headPart, 0.42 * hs);
+
+        const es = traits.earSize, sp = traits.earSpread;
+        const earPart = (E, far) => {
+            const ax = E.tri[4] - E.base[0], ay = E.tri[5] - E.base[1], al2 = ax * ax + ay * ay;
+            const n0 = norm3(-0.15, -0.3, 1);
+            return {
+                name: 'ear' + far, density: 4.4, calm: 0.2, inset: 1.5, width: 1.3 * fur + 0.25, nz: 9.1 + (far ? 1 : 0),
+                box: [head.x - 0.75 * hs, head.y - 1.75 * hs, head.x + 0.85 * hs, head.y + 0.1 * hs],
+                sdf(x, y, q) { const o = q || hq; F.toHead(x, y, o); return (sdTriangle(o.u, o.v, E.tri) - 0.05) * hs; },
+                dir(x, y, o) { F.toHead(x, y, hq); const n = norm2(E.tri[4] - hq.u, E.tri[5] - hq.v); o.x = n[0]; o.y = n[1]; },
+                normal: () => n0,
+                coat(x, y, q, under) {
+                    const f = clamp(((q.u - E.base[0]) * ax + (q.v - E.base[1]) * ay) / al2, 0, 1);
+                    let c;
+                    if (!far && sdTriangle(q.u, q.v, E.inner) < 0) {
+                        if (!under && (random() < 0.72 || f > 0.7)) return null;
+                        c = under ? mix(pal.innerEar, pal.deep, 0.25 * (1 - f)) : mix(pal.cream, pal.creamShade, 0.25);
+                    } else c = mix(pal.coat, pal.dark, smooth(0.4, 0.72, f));
+                    return far ? mix(mul(c, 0.68), pal.shadowDeep, 0.1) : c;
+                },
+                len: (x, y, q) => (!far && sdTriangle(q.u, q.v, E.inner) < 0 ? 17 : 8) * fur
+            };
+        };
+        const ear = (tri, side) => {
+            const base = [(tri[0] + tri[2]) / 2, (tri[1] + tri[3]) / 2];
+            const inner = [lerp(tri[0], tri[2], 0.1), lerp(tri[1], tri[3], 0.1) - 0.08, lerp(tri[0], tri[2], 0.62), lerp(tri[1], tri[3], 0.62) - 0.06, lerp(base[0], tri[4], 0.8) - 0.03, lerp(base[1], tri[5], 0.8)];
+            return { side, tri, base, inner, pivot: F.fromHead(base[0], base[1]) };
+        };
+        F.ears = [
+            ear([-0.34, -0.34, 0.04, -0.4, -0.14 + sp, -0.36 - 0.78 * es], -1),
+            ear([-0.1, -0.33, 0.4, -0.2, 0.22 + sp, -0.3 - 0.86 * es], 1)
+        ];
+
+        // ── grow the coat on every piece ──
+        F.rig = { tail: [], legs: {} };
+        for (const kind of ['fore', 'hind']) for (const far of [true, false]) F.rig.legs[kind + (far ? 'Far' : 'Near')] = [0, 1, 2].map(i => makeLayer(F, legPart(kind, i, far)));
+        for (let i = 0; i < TAIL_SEGS; i++) F.rig.tail.push(makeLayer(F, tailPart(i)));
+        const rear = torso(1), front = torso(-1);
+        F.rig.rear = makeLayer(F, rear);
+        F.rig.front = makeLayer(F, front);
+        F.ears[0].layer = makeLayer(F, earPart(F.ears[0], true));
+        F.ears[1].layer = makeLayer(F, earPart(F.ears[1], false));
+        F.rig.head = makeLayer(F, headPart);
+        F.rig.head.ops.push(ctx => drawProfileFace(F, ctx));
+        F.settleParts = [headPart, front, rear];
+
+        F.nose = [RX, RY];
+        F.time = pouncing ? POUNCE.poster : 0.3;
+        F.phase0 = random();                 // where in its stride this fox starts
+        solvePose(F);
+        return F;
+    }
+
+    function profileSdf(u, v) {
+        const skull = Math.hypot(u, v) - 0.5;
+        const muzzle = sdTaper(u, v, -0.28, 0.13, -1.05, 0.27, 0.32, 0.1);
+        const cheek = sdEllipse(u - 0.12, v - 0.3, 0.46, 0.34);
+        return smin(smin(skull, muzzle, 0.16), cheek, 0.18);
+    }
+
+    function profileCoat(pal, u, v) {
+        // white runs from the lip along the jaw and widens into the cheek
+        const line = 0.235 - 0.13 * smooth(-0.55, -0.1, u) + 0.3 * smooth(0.05, 0.5, u);
+        const white = smooth(line - 0.03, line + 0.05, v);
+        let c = mix(pal.coat, pal.deep, 0.4 * smooth(-0.1, -0.5, v));
+        c = mix(c, pal.pale, 0.3 * smooth(-0.35, -0.8, u));
+        c = mix(c, pal.cream, white);
+        const tear = sdSegment(u, v, -0.44, 0.05, -0.82, 0.2);
+        return mix(c, mix(pal.deep, pal.dark, 0.4), 0.55 * (1 - smooth(0.015, 0.07, tear)));
+    }
+
+    function drawProfileFace(F, ctx) {
+        const { head, pal } = F;
+        ctx.save();
+        ctx.translate(head.x, head.y); ctx.scale(head.s, head.s);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+        // eye: amber almond, slit pupil, dark rim drawn out toward the nose
+        ctx.save();
+        ctx.translate(-0.34, -0.035); ctx.rotate(-0.22);
+        ctx.fillStyle = rgba(pal.dark, 0.95);
+        ctx.beginPath(); ctx.moveTo(-0.17, 0.045); ctx.quadraticCurveTo(-0.05, -0.115, 0.125, -0.035); ctx.quadraticCurveTo(0.03, 0.095, -0.17, 0.045); ctx.fill();
+        ctx.fillStyle = rgba(shift(pal.amber, 2, 0.1, 0.08), 1);
+        ctx.beginPath(); ctx.ellipse(-0.012, -0.004, 0.08, 0.052, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgba(pal.dark, 1);
+        ctx.beginPath(); ctx.ellipse(-0.02, -0.004, 0.024, 0.05, 0.15, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.beginPath(); ctx.arc(-0.042, -0.024, 0.016, 0, TAU); ctx.fill();
+        ctx.restore();
+
+        // nose
+        ctx.fillStyle = rgba(pal.dark, 1);
+        ctx.beginPath(); ctx.ellipse(-1.12, 0.215, 0.08, 0.068, 0.25, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath(); ctx.ellipse(-1.135, 0.183, 0.03, 0.012, 0.2, 0, TAU); ctx.fill();
+
+        // mouth, with the little upturn at the corner
+        ctx.strokeStyle = rgba(pal.dark, 0.72); ctx.lineWidth = 0.022;
+        ctx.beginPath(); ctx.moveTo(-1.13, 0.292); ctx.quadraticCurveTo(-0.86, 0.345, -0.6, 0.325); ctx.quadraticCurveTo(-0.52, 0.315, -0.485, 0.27); ctx.stroke();
+
+        ctx.strokeStyle = rgba(pal.dark, 0.3); ctx.lineWidth = 0.011;
+        for (const [ex, ey, cy] of [[-0.42, 0.52, 0.32], [-0.5, 0.66, 0.42], [-0.66, 0.72, 0.5]]) {
+            ctx.beginPath(); ctx.moveTo(-0.9, 0.262); ctx.quadraticCurveTo(-0.68, cy, ex, ey); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // ─── the skeleton ────────────────────────────────────────────────────────
+
+    // Three-bone leg in the frame of the torso half it hangs from: the last bone's angle is given,
+    // the first two are solved so that the paw lands exactly on its target.
+    function solveLeg(F, kind, M, foot, ang) {
+        const spec = LEGS[kind], K = F.K, [l1, l2, l3] = spec.len.map(l => l * K);
+        const hx = RX + spec.pivot[0] * K, hy = RY + spec.pivot[1] * K;
+        const wx = foot[0] - Math.cos(ang) * l3, wy = foot[1] - Math.sin(ang) * l3;
+        const d = clamp(Math.hypot(wx - hx, wy - hy), Math.abs(l1 - l2) + 4, l1 + l2 - 0.5);
+        const a = Math.atan2(wy - hy, wx - hx);
+        const a1 = a + spec.knee * Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+        const kx = hx + Math.cos(a1) * l1, ky = hy + Math.sin(a1) * l1;
+        const ex = hx + Math.cos(a) * d, ey = hy + Math.sin(a) * d;
+        const a2 = Math.atan2(ey - ky, ex - kx), q = Math.PI / 2;
+        return [mMul(M, mPlace(RX, RY, a1 - q, hx, hy)), mMul(M, mPlace(RX, RY, a2 - q, kx, ky)), mMul(M, mPlace(RX, RY, ang - q, ex, ey))];
+    }
+
+    // p: { x, y, pitch, arch, head, tail, tailStep, sway, feet: { foreNear: {world | local, ang}, … } }
+    function applyPose(F, p) {
+        const K = F.K, R = F.rig, M = mPlace(RX, RY, p.pitch, p.x, p.y);
+        const jx = RX, jy = RY;
+        R.mFront = mMul(M, mAbout(jx, jy, -p.arch));
+        R.mRear = mMul(M, mAbout(jx, jy, p.arch));
+        R.mHead = mMul(R.mFront, mAbout(F.neckPivot[0], F.neckPivot[1], p.head));
+        R.mLegs = {};
+        const local = p.local = {};
+        for (const id in p.feet) {
+            const kind = id.slice(0, 4), f = p.feet[id], B = kind === 'fore' ? R.mFront : R.mRear;
+            const spec = LEGS[kind];
+            const rest = [RX + (spec.pivot[0] + (f.lx || 0)) * K, RY + (spec.pivot[1] + (f.ly || 0)) * K];
+            let foot = rest, ang = f.lang || 0;
+            if (f.plant > 0) {
+                const planted = mApply(mInv(B), f.x, f.y), tilt = Math.atan2(B[1], B[0]);
+                foot = [lerp(rest[0], planted[0], f.plant), lerp(rest[1], planted[1], f.plant)];
+                ang = lerp(f.lang || 0, f.ang - tilt, f.plant);
+            }
+            local[id] = { lx: (foot[0] - RX) / K - spec.pivot[0], ly: (foot[1] - RY) / K - spec.pivot[1], lang: ang };   // the same pose without the ground
+            R.mLegs[id] = solveLeg(F, kind, B, foot, ang);
+        }
+        R.mTail = [];
+        const lift = (params.tailCurl - 1) * 1.6;
+        let T = mMul(R.mRear, mAbout(F.tailRoot[0], F.tailRoot[1], p.tail - lift * 0.5));
+        for (let i = 0; i < TAIL_SEGS; i++) {
+            if (i > 0) T = mMul(T, mAbout(F.tailRoot[0] + i / TAIL_SEGS * F.tailLen, F.tailRoot[1], p.tailStep - lift * 0.3 + p.sway * Math.sin(p.swayT - i * 0.8)));
+            R.mTail.push(T);
+        }
+        const n = F.fromHead(-1.2, 0.3);
+        F.nose = mApply(R.mHead, n[0], n[1]);
+        F.at = p;
+    }
+
+    // Walking. A fox sets each hind foot in the print its forefoot just left, so stride, stance
+    // share and the lag between the two feet are tied to the length of the body.
+    const WALK = { period: 1.3, stance: 0.62, reach: 0.58 };
+    WALK.lag = (LEGS.hind.pivot[0] - LEGS.fore.pivot[0] + 0.04) / (WALK.reach / WALK.stance);
+    const DEG = Math.PI / 180;
+
+    function walkFoot(F, kind, cyc, far) {
+        const { stance: st, reach: A } = WALK, K = F.K, p = cyc - Math.floor(cyc);
+        const x0 = F.at0[0] + (LEGS[kind].pivot[0] + (kind === 'hind' ? 0.02 : -0.02)) * K;
+        const y0 = F.ground + (far ? -11 : 5) * K / 352;
+        if (p < st) { const t = p / st; return { plant: 1, x: x0 + (t - 0.5) * A * K, y: y0, ang: lerp(103, 66, t * t) * DEG }; }
+        const s = (p - st) / (1 - st), e = s * s * (3 - 2 * s), up = Math.sin(Math.PI * s);
+        return { plant: 1, x: x0 + (0.5 - e) * A * K, y: y0 - (kind === 'fore' ? 0.12 : 0.085) * K * up, ang: (lerp(66, 103, e) - (kind === 'fore' ? 58 : 34) * Math.sin(Math.PI * Math.pow(s, 0.8))) * DEG };
+    }
+
+    function solveWalk(F) {
+        const K = F.K, c = F.time / WALK.period + F.phase0;
+        F.at0 = [548, F.ground - 0.715 * K];
+        applyPose(F, walkPose(F, c));
+    }
+
+    // the walking pose at cycle c, with the body at F.at0
+    function walkPose(F, c) {
+        const K = F.K;
+        const hind = [c, c + 0.5], fore = hind.map(h => h + WALK.lag);       // near side, far side
+        const w = TAU * c;
+        return {
+            x: F.at0[0], y: F.at0[1] + 0.011 * K * Math.sin(2 * w + 0.6), pitch: 0.012 * Math.sin(2 * w), arch: 0.02 + 0.018 * Math.sin(2 * w + 1.4),
+            head: -0.03 + 0.035 * Math.sin(2 * w + 2.2), tail: 0.5, tailStep: -0.1, sway: 0.055, swayT: w * 1 + 1,
+            feet: {
+                hindNear: walkFoot(F, 'hind', hind[0], false), hindFar: walkFoot(F, 'hind', hind[1], true),
+                foreNear: walkFoot(F, 'fore', fore[0], false), foreFar: walkFoot(F, 'fore', fore[1], true)
+            }
+        };
+    }
+
+    // Pouncing ("mousing"): listen, crouch, leap high, dive nose first into the snow, back out, try again.
+    const POUNCE = { listen: 2.3, launch: 3.05, entry: 4.5, out: 6.5, land: 7.4, end: 8.4, poster: 3.92 };
+    //         t     pitch  arch   head   tail  step   foreX  foreY foreA  hindX hindY hindA  plantFore plantHind
+    const POUNCE_KEYS = [
+        [0.0,    0.00,  0.03, -0.18,  0.62, -0.10, -0.02, 0.62,  92,   0.02, 0.66,  96,  1, 1],
+        [1.5,    0.00,  0.05, -0.38,  0.55, -0.08, -0.02, 0.62,  92,   0.02, 0.66,  96,  1, 1],
+        [2.3,   -0.02,  0.06, -0.32,  0.50, -0.06, -0.02, 0.62,  92,   0.02, 0.66,  96,  1, 1],
+        [2.85,   0.10,  0.16, -0.30,  0.30, -0.02, -0.02, 0.62,  92,   0.02, 0.60, 110,  1, 1],
+        [3.12,   0.62,  0.00, -0.34,  0.10,  0.04, -0.16, 0.34,  20,   0.22, 0.66,  70,  0, 1],
+        [3.3,    0.56,  0.04, -0.40, -0.02,  0.05, -0.20, 0.32,  20,   0.36, 0.60,  50,  0, 0],
+        [3.92,  -0.34,  0.30, -0.52, -0.42,  0.09, -0.16, 0.40,  70,   0.40, 0.50,  48,  0, 0],
+        [4.5,   -0.98,  0.14, -0.22, -0.50,  0.10, -0.42, 0.42, 128,   0.42, 0.52,  40,  0, 0],
+        [4.8,   -1.02,  0.08, -0.10, -0.62,  0.12, -0.42, 0.42, 128,   0.16, 0.58,  70,  0, 0],
+        [6.2,   -0.92,  0.12, -0.10, -0.55,  0.10, -0.34, 0.42, 120,   0.14, 0.60,  80,  0, 0],
+        [6.75,  -0.22,  0.16, -0.02, -0.10,  0.02, -0.16, 0.44,  80,   0.06, 0.52,  90,  0, 0],
+        [7.4,    0.04,  0.10, -0.10,  0.40, -0.06, -0.02, 0.60,  92,   0.02, 0.62,  96,  1, 1],
+        [8.4,    0.00,  0.03, -0.18,  0.62, -0.10, -0.02, 0.62,  92,   0.02, 0.66,  96,  1, 1]
+    ];
+
+    function solvePounce(F) {
+        F.startX = 832; F.preyX = 352;
+        applyPose(F, pouncePose(F, F.time % POUNCE.end));
+    }
+
+    // the pose at moment t of the hunt, from F.startX to F.preyX
+    function pouncePose(F, t) {
+        const K = F.K, G = F.ground, P = POUNCE, start = F.startX, prey = F.preyX;
+        F.t = t;
+        const standY = G - 0.7 * K, diveX = prey + 0.36 * K, diveY = G - 0.4 * K;
+        let i = 0;
+        while (i < POUNCE_KEYS.length - 2 && t >= POUNCE_KEYS[i + 1][0]) i++;
+        const a = POUNCE_KEYS[i], b = POUNCE_KEYS[i + 1], f = smooth(a[0], b[0], t), k = n => lerp(a[n], b[n], f);
+        let x = start, y = standY;
+        if (t < P.launch) {
+            const crouch = smooth(P.listen, P.launch - 0.25, t);
+            const push = smooth(P.launch - 0.22, P.launch, t);
+            const wiggle = crouch * (1 - push) * Math.sin(t * 26) * 0.012 * K;       // the shuffle before the jump
+            x += 0.07 * K * crouch * (1 - push) + wiggle;
+            y += 0.17 * K * crouch * (1 - push) - 0.1 * K * push;
+        } else if (t < P.entry) {
+            const s = (t - P.launch) / (P.entry - P.launch);
+            x = lerp(start, diveX, s);
+            y = lerp(standY - 0.1 * K, diveY, s) - 4 * 1.42 * K * s * (1 - s);
+        } else if (t < P.out - 0.3) {
+            const s = t - P.entry, sink = 1 - Math.exp(-s * 9);
+            x = diveX - 0.05 * K * sink + Math.sin(s * 11) * 0.012 * K * smooth(0.3, 0.6, s);
+            y = diveY + 0.17 * K * sink + Math.sin(s * 17) * 0.012 * K * smooth(0.3, 0.6, s);
+        } else {
+            const s = clamp((t - P.out + 0.3) / (P.land - P.out + 0.3), 0, 1), e = s * s * (3 - 2 * s);
+            x = lerp(diveX - 0.05 * K, start, e);
+            y = lerp(diveY + 0.17 * K, standY, smooth(0, 0.55, s)) - 0.42 * K * Math.sin(Math.PI * s);
+            y += 0.06 * K * Math.sin(Math.PI * smooth(P.land, P.land + 0.35, t));    // knees give on landing
+        }
+        const buried = smooth(P.entry + 0.25, P.entry + 0.5, t) * (1 - smooth(P.out - 0.5, P.out - 0.25, t));
+        const foot = (kind, far) => {
+            const n = kind === 'fore' ? 6 : 9, kick = kind === 'hind' ? buried * 0.09 * Math.sin(t * 13 + (far ? Math.PI : 0)) : 0, off = far ? 0.13 : 0;
+            return {
+                lx: k(n) + off + kick, ly: k(n + 1) - off * 0.6 - Math.abs(kick) * 0.5, lang: k(n + 2) * DEG,
+                plant: k(kind === 'fore' ? 12 : 13),
+                x: start + (LEGS[kind].pivot[0] + (kind === 'fore' ? 0 : 0.03) + (far ? -0.09 : 0.02)) * K, y: G + (far ? -9 : 4) * K / 352, ang: (kind === 'fore' ? 94 : 99) * DEG
+            };
+        };
+        return {
+            x, y, pitch: k(1), arch: k(2), head: k(3), tail: k(4), tailStep: k(5),
+            sway: 0.05 + 0.13 * buried, swayT: t * 2.2 + buried * Math.sin(t * 7) * 1.6,
+            feet: { foreNear: foot('fore', false), foreFar: foot('fore', true), hindNear: foot('hind', false), hindFar: foot('hind', true) }
+        };
+    }
+
+    function solvePose(F) { if (F.pose === 'walking') solveWalk(F); else solvePounce(F); }
+
+    // a paw print seen from the side: a soft hollow with a lit far lip
+    function drawPrint(F, ctx, x, y, a) {
+        const k = F.K / 352, sh = F.pal.shadowDeep;
+        ctx.fillStyle = rgba(sh, 0.16 * a);
+        ctx.beginPath(); ctx.ellipse(x - 8 * k, y, 31 * k, 9 * k, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgba(sh, 0.4 * a);
+        ctx.beginPath(); ctx.ellipse(x - 9 * k, y - 0.5 * k, 23 * k, 5.6 * k, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${(0.8 * a).toFixed(3)})`; ctx.lineWidth = 1.8 * k; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.ellipse(x - 9 * k, y + 1.5 * k, 27 * k, 7.6 * k, 0, 0.35, Math.PI - 0.35); ctx.stroke();
+    }
+
+    // The trail follows from the gait alone: every print is where a forefoot came down, carried off by the ground.
+    function drawTrail(F, ctx, far, edge) {
+        const K = F.K, c = F.time / WALK.period + F.phase0 + WALK.lag + (far ? 0.5 : 0);
+        const x0 = F.at0[0] + (LEGS.fore.pivot[0] - 0.02 - WALK.reach / 2) * K, stride = WALK.reach / WALK.stance * K;
+        const y = F.ground + (far ? -11 : 5) * K / 352;
+        for (let n = Math.floor(c); ; n--) {
+            const x = x0 + (c - n) * stride;
+            if (x > edge) break;
+            drawPrint(F, ctx, x, y, smooth(0, 0.05, c - n) * Math.pow(0.94, c - n));
+        }
+    }
+
+    // ─── drawing an awake fox ────────────────────────────────────────────────
+    function node(ctx, L, m) { ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); blit(ctx, L); ctx.restore(); }
+
+    function drawAwakeFox(F, ctx, twAngle) {
+        const R = F.rig;
+        const leg = id => { for (let i = 2; i >= 0; i--) node(ctx, R.legs[id][i], R.mLegs[id][i]); };
+        const snowOn = (m, part) => { ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); drawSettled(ctx, F, part); ctx.restore(); };
+        leg('hindFar'); leg('foreFar');
+        for (let i = TAIL_SEGS - 1; i >= 0; i--) node(ctx, R.tail[i], R.mTail[i]);
+        node(ctx, R.rear, R.mRear); node(ctx, R.front, R.mFront);
+        snowOn(R.mRear, 2); snowOn(R.mFront, 1);
+        leg('hindNear'); leg('foreNear');
+        const ear = i => { const E = F.ears[i]; node(ctx, E.layer, mMul(R.mHead, mAbout(E.pivot[0], E.pivot[1], twitch.ear === i ? twAngle * E.side : 0))); };
+        ear(0);
+        node(ctx, R.head, R.mHead);
+        ear(1);
+        snowOn(R.mHead, 0);
+        const blink = REDUCED ? 1 : Math.abs((clock % 4.3) - 4.1) / 0.09;
+        if (blink < 1) {
+            const m = R.mHead, h = F.head;
+            ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); ctx.translate(h.x, h.y); ctx.scale(h.s, h.s);
+            ctx.translate(-0.345, -0.03); ctx.rotate(-0.2);
+            ctx.fillStyle = rgba(mul(F.pal.coat, 0.86), 1); ctx.beginPath(); ctx.ellipse(0, -0.012, 0.13, 0.075, 0, 0, TAU); ctx.fill();
+            ctx.strokeStyle = rgba(F.pal.dark, 0.95); ctx.lineWidth = 0.035; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-0.15, 0.035); ctx.quadraticCurveTo(-0.01, 0.07, 0.11, -0.01); ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    // the hole the fox makes, and the piled snow in front of it
+    function drawHole(F, ctx, a) {
+        const K = F.K, x = F.preyX, y = F.ground;
+        softEllipse(ctx, x, y + 2, 0.56 * K, 0.12 * K, F.pal.shadowDeep, 0.75 * a);
+        ctx.fillStyle = rgba(mix(F.pal.shadowDeep, F.pal.sky, 0.35), 0.75 * a);
+        ctx.beginPath(); ctx.ellipse(x, y + 1, 0.42 * K, 0.065 * K, 0, 0, TAU); ctx.fill();
+    }
+    function drawHoleLip(F, ctx, a) {
+        const K = F.K, x = F.preyX, y = F.ground, pal = F.pal, w = 0.62 * K;
+        ctx.save(); ctx.globalAlpha = a;
+        const g = ctx.createLinearGradient(0, y - 0.05 * K, 0, y + 0.17 * K);
+        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, rgba(mix(pal.sky, pal.snowLight, 0.8), 1)); g.addColorStop(1, rgba(mix(pal.sky, pal.snowLight, 0.85), 0));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(x - w, y + 0.03 * K);
+        const lumps = [[-0.78, -0.03], [-0.5, 0.035], [-0.2, 0.045], [0.1, 0.03], [0.42, 0.04], [0.76, -0.025]];
+        let px = x - w, py = y + 0.03 * K;
+        for (const [u, v] of [...lumps, [1, 0.03]]) { const nx = x + u * w, ny = y + v * K; ctx.quadraticCurveTo((px + nx) / 2, Math.min(py, ny) - 0.035 * K, nx, ny); px = nx; py = ny; }
+        ctx.quadraticCurveTo(x + 0.6 * w, y + 0.19 * K, x, y + 0.19 * K); ctx.quadraticCurveTo(x - 0.6 * w, y + 0.19 * K, x - w, y + 0.03 * K);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // a vole hears it coming: it looks out before the leap and surfaces, unharmed, a little further on
+    function drawVole(F, ctx) {
+        const t = F.t, K = F.K, P = POUNCE, pal = F.pal;
+        const first = smooth(0.7, 1.0, t) * (1 - smooth(P.entry - 0.42, P.entry - 0.28, t));
+        const again = smooth(P.entry + 0.75, P.entry + 0.95, t) * (1 - smooth(P.land + 0.1, P.land + 0.3, t));
+        const up = Math.max(first, again);
+        if (up < 0.01) return;
+        const x = again > first ? F.preyX - 0.86 * K : F.preyX - 0.02 * K, y = F.ground + 2, k = K / 236;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x - 60, y - 80, 120, 80); ctx.clip();
+        ctx.translate(x + Math.sin(clock * 9) * 0.5, y + (1 - up) * 40 * k - 2); ctx.scale(k, k);
+        const fur = [122, 96, 80];
+        ctx.fillStyle = rgba(mul(fur, 0.82), 1);
+        ctx.beginPath(); ctx.arc(-7, -25, 6.5, 0, TAU); ctx.arc(10, -25, 6.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgba([196, 150, 138], 1);
+        ctx.beginPath(); ctx.arc(-7, -24.5, 3.6, 0, TAU); ctx.arc(10, -24.5, 3.6, 0, TAU); ctx.fill();
+        const g = ctx.createLinearGradient(0, -30, 0, 4);
+        g.addColorStop(0, rgba(mul(fur, 1.15), 1)); g.addColorStop(1, rgba(mul(fur, 0.8), 1));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(1.5, -9, 15, 18, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgba(pal.dark, 1);
+        ctx.beginPath(); ctx.arc(-3.5, -15, 2.3, 0, TAU); ctx.arc(8, -15, 2.3, 0, TAU); ctx.ellipse(2.2, -9.5, 2.2, 1.6, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath(); ctx.arc(-4.1, -15.8, 0.8, 0, TAU); ctx.arc(7.4, -15.8, 0.8, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = rgba(mix(pal.sky, pal.snowLight, 0.9), up);
+        ctx.beginPath(); ctx.ellipse(x + 1, y + 2, 24 * k, 5 * k, 0, 0, TAU); ctx.fill();
+    }
+
+    // ─── snow thrown up by the leap ──────────────────────────────────────────
+    let spray = [];
+    function burst(x, y, n, force, m) {          // m: size, in the measure of the pouncing fox
+        for (let i = 0; i < n; i++) {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.1, v = (120 + 400 * Math.random()) * force * m;
+            spray.push({ x: x + (Math.random() - 0.5) * 110 * force * m, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620 * m, r: (1.5 + Math.random() * 5.5 * (0.5 + 0.5 * force)) * m, floor: y + Math.random() * 34 * m });
+        }
+    }
+    function drawSpray(ctx, d) {
+        const sh = fox.pal.shadowDeep;
+        for (let i = spray.length - 1; i >= 0; i--) {
+            const s = spray[i];
+            s.vy += s.g * d; s.x += s.vx * d; s.y += s.vy * d;
+            if (s.y > s.floor && s.vy > 0) { spray.splice(i, 1); continue; }
+            ctx.fillStyle = rgba(sh, 0.22); ctx.beginPath(); ctx.arc(s.x + 0.6, s.y + 1.1, s.r, 0, TAU); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+        }
+    }
+
+    // flakes caught by an awake fox: find the body part under the flake and pin it there
+    function settleAwake(a, f, x, y) {
+        const F = a.F, R = F.rig, frames = [R.mHead, R.mFront, R.mRear], q = {};
+        for (let i = 0; i < 3; i++) {
+            const p = mApply(mInv(frames[i]), x, y), part = F.settleParts[i];
+            if (part.sdf(p[0], p[1], q) > -4 || (part.hidden && part.hidden(p[0], p[1], q))) continue;
+            if (i === 0 && q.u < 0) return false;                                      // keep the eyes and muzzle clear
+            if (-part.normal(p[0], p[1], q)[1] < 0.35 + 0.4 * Math.random()) return false;
+            F.settled.push({ x: p[0], y: p[1], r: f.r * 0.8 / a.s, part: i, born: clock });
+            if (F.settled.length > 120) F.settled.shift();
+            if (i === 0 && clock - twitch.last > 2.5 && Math.random() < 0.6) startTwitch(Math.random() < 0.5 ? 0 : 1, 0.15, F.pose);
+            return true;
+        }
+        return false;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // THE SCENE: ONE WINTER WOOD, THE SAME FOX THREE TIMES
+    // The picture fills the window. Its own measure is VW × VH: 1000 high on a wide window,
+    // 640 wide on a tall one. Each fox keeps its own coordinates and is placed by (ax, ay) → (x, y), scale s.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    let VW = 1500, VH = 1000, HORIZON = 430, PX = 1;       // PX = canvas pixels per scene unit
+    let foxes = null, actors = [], backdrop = null, glints = [];
+
+    function measure() {
+        const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+        if (w >= h) { VH = 1000; VW = Math.round(1000 * w / h); } else { VW = 640; VH = Math.round(640 * h / w); }
+        HORIZON = Math.round(VH * (w >= h ? 0.43 : 0.37));
+        PX = clamp(w / VW * DPR, 0.4, 2);
+    }
+
+    function layout() {
+        const wide = VW >= VH, F = foxes, flip = F.walking.flip;
+        // everything stays clear of the floating controls (on a small window: of the bar alone)
+        const small = getComputedStyle(document.getElementById('toggle-controls')).display !== 'none';
+        const TOP = (document.querySelector(small ? '.bar' : '#panel').getBoundingClientRect().bottom + 14) / window.innerHeight * VH;
+        const K = wide ? Math.min(VW * 0.148, (VH - TOP) * 0.29) : Math.min(VW * 0.28, (VH - TOP) * 0.19);
+        const place = (F, ax, ay, x, y, s) => ({ F, ax, ay, x: flip ? VW - x : x, y, s, side: flip ? -1 : 1, cut: null });
+        const w = F.walking, p = F.pouncing, z = F.sleeping, mid = w.at0[0] + 0.24 * w.K;      // 0.24: centre of nose and tail tip
+        const at = wide
+            ? { p: [Math.max(VW * 0.2, 1.42 * K), Math.max(VH * 0.735, TOP + 2.05 * K)], w: [VW * 0.5, VH * 0.835], z: [Math.min(VW * 0.86, VW - 0.95 * K), VH * 0.965], ps: 0.78 }
+            : { p: [VW * 0.42, Math.max(VH * 0.5, TOP + 1.84 * K)], w: [VW * 0.5, VH * 0.755], z: [VW * 0.7, VH * 0.965], ps: 0.7 };
+        actors = [
+            place(p, p.at.x + 0.2 * p.K, p.ground, at.p[0], at.p[1], at.ps * K / p.K),
+            place(w, mid, w.ground, at.w[0], at.w[1], K / w.K),
+            place(z, z.C.x, z.C.y + 0.8 * z.S, at.z[0], at.z[1], 0.76 * K / z.S)
+        ];
+    }
+    const actorOf = pose => actors.find(a => a.F.pose === pose);
+    const toScene = (a, x, y) => [a.x + (x - a.ax) * a.s * a.side, a.y + (y - a.ay) * a.s];
+    const toLocal = (a, x, y) => [a.ax + (x - a.x) / (a.s * a.side), a.ay + (y - a.y) / a.s];
+    function enter(ctx, a) { ctx.translate(a.x, a.y); ctx.scale(a.s * a.side, a.s); ctx.translate(-a.ax, -a.ay); }
+
+    const wave = (n1, n2, p1, p2) => x => 0.65 * Math.sin(TAU * n1 * x / VW + p1) + 0.35 * Math.sin(TAU * n2 * x / VW + p2);
+
+    function drawPine(ctx, x, y, h, col, snow) {
+        const tiers = Math.max(5, Math.round(h / 24)), jit = [];
+        for (let i = 0; i <= tiers; i++) jit.push(random(0.8, 1.15), random(0.8, 1.15), random(-0.02, 0.02));
+        {
+            ctx.save(); ctx.translate(x, y);
+            ctx.fillStyle = rgba(col, 1);
+            ctx.fillRect(-h * 0.013, -h * 0.14, h * 0.026, h * 0.15);
+            for (let i = 0; i < tiers; i++) {
+                const t = i / tiers, top = -h * (t + 0.1), hw = h * 0.19 * Math.pow(1 - t, 0.85) + 2, th = h * 0.2 * (1 - 0.45 * t);
+                const l = hw * jit[3 * i], r = hw * jit[3 * i + 1];
+                ctx.fillStyle = rgba(col, 1);
+                ctx.beginPath(); ctx.moveTo(0, top - th);
+                ctx.quadraticCurveTo(-l * 0.35, top - th * 0.35, -l, top + th * 0.12); ctx.quadraticCurveTo(-l * 0.5, top + th * 0.06, 0, top + th * 0.16);
+                ctx.quadraticCurveTo(r * 0.5, top + th * 0.06, r, top + th * 0.12); ctx.quadraticCurveTo(r * 0.35, top - th * 0.35, 0, top - th); ctx.fill();
+                ctx.fillStyle = rgba(snow, 0.55);          // snow lying on the branch
+                ctx.beginPath(); ctx.moveTo(0, top - th * 0.9); ctx.quadraticCurveTo(-l * 0.35, top - th * 0.35, -l * 0.94, top + th * 0.08); ctx.quadraticCurveTo(-l * 0.4, top - th * 0.16, 0, top - th * 0.42);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
+
+    function buildBackdrop() {
+        randomSeed(hashSeed(params.seed + 104729));
+        const pal = fox.pal, sheet = () => { const c = document.createElement('canvas'); c.width = Math.ceil(VW * PX); c.height = Math.ceil(VH * PX); c.getContext('2d').setTransform(PX, 0, 0, PX, 0, 0); return c; };
+        if (backdrop) backdrop.width = backdrop.height = 1;
+        backdrop = sheet();
+        const ctx = backdrop.getContext('2d');
+        const haze = mix(pal.sky, pal.snowLight, 0.62), low = mix(pal.sky, pal.snowLight, 0.86), n = VW / 1200;
+        const vertical = (c, y0, y1, ...stops) => { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; };
+
+        ctx.fillStyle = vertical(ctx, 0, HORIZON + 60, rgba(mix(pal.sky, pal.shadowDeep, 0.14), 1), rgba(mix(pal.sky, pal.snowLight, 0.38), 1), rgba(mix(haze, pal.rim, 0.22), 1));
+        ctx.fillRect(0, 0, VW, HORIZON + 60);
+
+        const forest = (c, count, hMin, hMax, base, col) => {
+            const edge = wave(2, 5, random(TAU), random(TAU)), trees = [];
+            for (let i = 0; i < count; i++) trees.push([(i + random(0.1, 0.9)) / count * VW, random(hMin, hMax)]);
+            trees.sort((a, b) => b[1] - a[1]);
+            for (const [x, h] of trees) drawPine(c, x, base + edge(x) * 7 + 6, h, mix(col, haze, random(0, 0.18)), pal.snowLight);
+        };
+        forest(ctx, Math.round(34 * n), 95, 190, HORIZON + 4, mix(haze, pal.shadowDeep, 0.26));
+        ctx.fillStyle = vertical(ctx, HORIZON - 130, HORIZON + 20, rgba(haze, 0), rgba(haze, 0.85)); ctx.fillRect(0, HORIZON - 130, VW, 190);
+        const near = sheet(), nc = near.getContext('2d');
+        forest(nc, Math.round(10 * n), 160, Math.min(330, HORIZON * 0.78), HORIZON + 22, mix(haze, pal.shadowDeep, 0.56));
+        nc.globalCompositeOperation = 'source-atop'; nc.fillStyle = vertical(nc, HORIZON - 70, HORIZON + 45, rgba(haze, 0), rgba(haze, 0.6)); nc.fillRect(0, HORIZON - 70, VW, 140);
+        ctx.drawImage(near, 0, 0, VW, VH); near.width = near.height = 1;
+
+        const field = (y0, ridges, topCol, botCol) => {
+            const crest = wave(1, 3, random(TAU), random(TAU));
+            ctx.save();
+            ctx.beginPath(); ctx.moveTo(0, VH);
+            for (let x = 0; x <= VW + 10; x += 10) ctx.lineTo(x, y0 + 14 + crest(x) * 11);
+            ctx.lineTo(VW + 10, VH); ctx.closePath();
+            ctx.fillStyle = vertical(ctx, y0, VH, rgba(topCol, 1), rgba(botCol, 1)); ctx.fill(); ctx.clip();
+            for (let k = 0; k < ridges; k++) {
+                const t = (k + random(0.1, 0.9)) / ridges, y = lerp(y0 + 14, VH, Math.pow(t, 1.35)), amp = lerp(5, 20, t);
+                const f = wave(1 + Math.floor(random(3)), 3 + Math.floor(random(4)), random(TAU), random(TAU)), fade = wave(1, 2, random(TAU), random(TAU));
+                const line = (dy, col, a, lw) => {
+                    const s = ctx.createLinearGradient(0, 0, VW, 0);
+                    for (let i = 0; i <= 12; i++) s.addColorStop(i / 12, rgba(col, a * smooth(-0.35, 0.5, fade(i / 12 * VW))));
+                    ctx.strokeStyle = s; ctx.lineWidth = lw; ctx.beginPath();
+                    for (let x = 0; x <= VW + 12; x += 12) { const yy = y + f(x) * amp + dy; if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); }
+                    ctx.stroke();
+                };
+                for (let j = 1; j <= 10; j++) line(j * 2.4, pal.shadowDeep, 0.05 * (1 - j / 11), 3);
+                line(-1, [255, 255, 255], 0.6, 1.6);
+            }
+            for (let i = 0; i < (VH - y0) * 7 * n; i++) {
+                ctx.fillStyle = random() < 0.5 ? `rgba(255,255,255,${random(0.08, 0.25).toFixed(3)})` : rgba(pal.shadowDeep, random(0.03, 0.08));
+                ctx.fillRect(random(VW), random(y0, VH), 1.2, 1.2);
+            }
+            ctx.restore();
+        };
+        field(HORIZON, 6, haze, mix(haze, low, 0.9));
+        const split = lerp(actors[0].y, actors[1].y, 0.12) - 30;
+        field(split - 0.42 * (split - HORIZON), 4, mix(haze, low, 0.6), low);
+        field(split, 7, mix(low, pal.snowLight, 0.2), mix(low, pal.snowLight, 0.7));
+        // dry grass standing out of the snow
+        for (let k = 0; k < Math.round(8 * n); k++) {
+            const gx = random(VW), gy = split + random(18, 60), col = mix(pal.coat, pal.shadowDeep, 0.55);
+            for (let b = 0; b < 6; b++) {
+                const lean = random(-13, 18), h = random(18, 46), ox = random(-8, 8);
+                ctx.strokeStyle = rgba(col, random(0.35, 0.6)); ctx.lineWidth = random(0.9, 1.6); ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(gx + ox, gy); ctx.quadraticCurveTo(gx + ox, gy - h * 0.6, gx + ox + lean, gy - h); ctx.stroke();
+            }
+        }
+        const r = Math.hypot(VW, VH) / 2, vg = ctx.createRadialGradient(VW / 2, VH * 0.55, r * 0.5, VW / 2, VH * 0.55, r * 1.1);
+        vg.addColorStop(0, rgba(pal.sky, 0)); vg.addColorStop(1, rgba(pal.shadowDeep, 0.3));
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+
+        glints = [];
+        for (let i = 0; i < 110 * n; i++) glints.push({ x: random(VW), y: random(HORIZON + 40, VH), w: random(0.25, 0.9), ph: random(TAU), s: random(3, 7) });
+    }
+
+    // ─── one fox in its place: shadow, tracks, fox ───────────────────────────
+    function drawActor(ctx, a, br, headDy, twAngle) {
+        const F = a.F, sh = F.pal.shadowDeep;
+        ctx.save(); enter(ctx, a);
+        if (F.pose === 'sleeping') {
+            const { S, C, body, tail: T } = F, sx = -F.L[0] * 0.22 * S;
+            softEllipse(ctx, C.x + 0.06 * S + sx, C.y + 0.42 * S, 1.2 * S, 0.62 * S, sh, 0.42);
+            for (let i = 0; i < T.n; i += 6) softEllipse(ctx, T.x[i], T.y[i] + T.r[i] * 0.75, T.r[i] * 1.25, T.r[i] * 0.7, sh, 0.13);
+            softEllipse(ctx, body.hx, body.hy + body.hr * 0.6, body.hr * 1.2, body.hr * 0.6, sh, 0.18);
+            drawSleeper(F, ctx, br, headDy, twAngle);
+        } else {
+            const p = F.at, K = F.K, G = F.ground, height = clamp((G - 0.7 * K - p.y) / (1.5 * K), 0, 1);
+            const edge = toLocal(a, a.side > 0 ? VW : 0, 0)[0] + 60;       // the tracks run on to the edge of the picture
+            if (F.pose === 'pouncing') { for (let i = 0, x; (x = F.startX - 0.2 * K + i * 0.47 * K) < edge; i++) drawPrint(F, ctx, x, G + (i % 2 ? 4 : -9) * K / 352, 0.9 * Math.pow(0.93, i)); }
+            else { drawTrail(F, ctx, true, edge); drawTrail(F, ctx, false, edge); }
+            softEllipse(ctx, p.x + 0.12 * K, G + 6, 1.1 * K * (1 - 0.25 * height), 0.13 * K, sh, 0.5 * (1 - 0.62 * height));
+            softEllipse(ctx, p.x, G + 4, 0.62 * K * (1 - 0.2 * height), 0.07 * K, sh, 0.35 * (1 - 0.7 * height));
+            if (F.pose === 'pouncing') drawVole(F, ctx);
+            drawAwakeFox(F, ctx, twAngle);
+        }
+        ctx.restore();
+    }
+
+    // flakes that come down on a fox stay there
+    function catchFlake(f) {
+        for (let i = actors.length - 1; i >= 0; i--) {
+            const a = actors[i];
+            if (alive) continue;
+            const [x, y] = toLocal(a, f.x, f.y);
+            if (x < -40 || x > W + 40 || y < 0 || y > H) continue;
+            if (a.F.pose === 'sleeping' ? trySettle(a, f, x, y) : settleAwake(a, f, x, y)) return true;
+        }
+        return false;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ALIVE: THE MIDDLE FOX COMES LOOSE FROM THE PICTURE
+    // It is lifted out and leaves its outline behind, the other two fade away, and from then on it has
+    // the whole snowfield to itself, with a small mind of its own. X, Y (the ground below the body) and
+    // k (body length on screen) are in scene units; further back means smaller.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    let alive = null, aliveWaiting = false;
+    const POUNCE_REACH = 480 / 236;                 // from start to prey, in body lengths
+    const PEEL = 1.1;
+
+    function toggleAlive() {
+        if (alive) sendHome();
+        else { aliveWaiting = !aliveWaiting; updateAliveDisplay(); }     // starts once the coat has grown in
+    }
+
+    function startAlive() {
+        aliveWaiting = false;
+        const me = actorOf('walking'), R = me.F, sheet = () => { const c = document.createElement('canvas'); c.width = Math.ceil(VW * PX); c.height = Math.ceil(VH * PX); c.getContext('2d').setTransform(PX, 0, 0, PX, 0, 0); return c; };
+        // still pictures: the other two (to fade), the fox itself (to lift), and the hollow it leaves
+        const others = sheet(), cut = sheet(), hollow = sheet(), oc = others.getContext('2d'), cc = cut.getContext('2d'), hc = hollow.getContext('2d');
+        for (const a of actors) if (a !== me) drawActor(oc, a, 0, 0, 0);
+        cc.save(); enter(cc, me); drawAwakeFox(R, cc, 0); cc.restore();
+        const tint = (c, col, dx, dy, op) => { const t = sheet(), x = t.getContext('2d'); x.drawImage(cut, 0, 0, VW, VH); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, VW, VH); c.globalCompositeOperation = op; c.drawImage(t, dx, dy, VW, VH); t.width = t.height = 1; };
+        tint(hc, rgba(mix(R.pal.sky, R.pal.shadowDeep, 0.45), 1), 0, 0, 'source-over');
+        tint(hc, rgba(mix(R.pal.sky, R.pal.snowLight, 0.9), 1), 3 * me.side, 5, 'source-atop');
+
+        const p = R.at, X = toScene(me, p.x, 0)[0];
+        alive = {
+            me, R, others, cut, hollow, mode: 'peel', t: 0, age: 0, fade: 1, dir: me.side, face: me.side, X, Y: me.y, k: me.s * R.K, gait: R.time / WALK.period + R.phase0,
+            home: { X, Y: me.y, k: me.s * R.K, dir: me.side, ground: R.ground, at0: R.at0, pose: { ...p, x: 0, y: p.y - R.ground, feet: p.local } },
+            pose: null, from: null, blend: 1, blendFor: 0.3, pointer: null, prey: null, idleFor: 1, sit: false, look: 0, prints: [], step: null
+        };
+        R.settled = [];
+        // from here on the skeleton works from the ground point below the body
+        R.ground = 0; R.at0 = [0, -0.715 * R.K]; R.startX = 0; R.preyX = -POUNCE_REACH * R.K; R.t = 0;
+        document.body.classList.add('is-alive');
+        updateAliveDisplay(); updateSeedDisplay();
+    }
+
+    // back to the still picture; also used when another fox is grown
+    function endAlive() {
+        aliveWaiting = false;
+        if (alive) {
+            const { R, home } = alive;
+            R.ground = home.ground; R.at0 = home.at0; solvePose(R);
+            for (const c of [alive.others, alive.cut, alive.hollow]) c.width = c.height = 1;
+            alive = null; spray = [];
+            document.body.classList.remove('is-alive');
+            updateSeedDisplay();
+        }
+        updateAliveDisplay();
+    }
+
+    function sendHome() { if (alive && !alive.goingHome) { alive.goingHome = true; alive.prey = null; updateAliveDisplay(); } }
+
+    function updateAliveDisplay() {
+        const b = document.getElementById('alive-button');
+        b.textContent = alive ? (alive.goingHome ? 'Going back…' : 'Back to art') : aliveWaiting ? 'Waking up…' : 'Alive';
+        b.setAttribute('aria-pressed', String(!!alive || aliveWaiting));
+        document.getElementById('alive-hint').textContent = alive && !alive.goingHome ? 'The fox is loose. Click or tap the snow and it hunts there. Escape puts it back.' : 'One fox, three times: pouncing, walking and asleep. Alive sets the middle one free.';
+    }
+
+    // ─── poses ───────────────────────────────────────────────────────────────
+    function mixPose(a, b, w) {
+        const o = { swayT: b.swayT, feet: {} };
+        for (const k of ['x', 'y', 'pitch', 'arch', 'head', 'tail', 'tailStep', 'sway']) o[k] = lerp(a[k], b[k], w);
+        for (const id in b.local) { const f = a.local[id], g = b.local[id]; o.feet[id] = { lx: lerp(f.lx, g.lx, w), ly: lerp(f.ly, g.ly, w), lang: lerp(f.lang, g.lang, w) }; }
+        return o;
+    }
+
+    function standPose(R, A) {
+        const K = R.K, b = Math.sin(clock * 1.9), foot = (kind, far) => ({ plant: 1, x: (LEGS[kind].pivot[0] + (kind === 'fore' ? -0.01 : 0.05) + (far ? -0.1 : 0.02)) * K, y: far ? -11 : 5, ang: (kind === 'fore' ? 93 : 99) * DEG });
+        return {
+            x: 0, y: (-0.7 + 0.006 * b) * K, pitch: 0.01, arch: 0.03 + 0.008 * b, head: -0.05 + A.look, tail: 0.62, tailStep: -0.12, sway: 0.07, swayT: clock * 1.7,
+            feet: { foreNear: foot('fore', false), foreFar: foot('fore', true), hindNear: foot('hind', false), hindFar: foot('hind', true) }
+        };
+    }
+
+    function sitPose(R, A) {
+        const K = R.K, b = Math.sin(clock * 1.9), foot = (kind, far) => ({ plant: 1, x: (kind === 'fore' ? -0.36 : 0.1) * K + (far ? -0.07 : 0.02) * K, y: far ? -9 : 5, ang: (kind === 'fore' ? 91 : 158) * DEG });
+        return {
+            x: 0, y: (-0.46 + 0.005 * b) * K, pitch: 0.62, arch: 0.1 + 0.008 * b, head: -0.42 + A.look, tail: -0.36, tailStep: -0.09, sway: 0.09, swayT: clock * 1.3,
+            feet: { foreNear: foot('fore', false), foreFar: foot('fore', true), hindNear: foot('hind', false), hindFar: foot('hind', true) }
+        };
+    }
+
+    function hopPose(R, s) {
+        const f = (lx, ly, lang, far) => ({ lx: lx + (far ? 0.12 : 0), ly: ly - (far ? 0.05 : 0), lang: lang * DEG });
+        return {
+            x: 0, y: -0.7 * R.K, pitch: lerp(0.5, -0.42, smooth(0, 1, s)), arch: 0.05 + 0.2 * Math.sin(Math.PI * s), head: -0.2, tail: lerp(0.1, -0.3, s), tailStep: 0.06, sway: 0.05, swayT: clock * 4,
+            feet: { foreNear: f(-0.2, 0.44, lerp(40, 100, s)), foreFar: f(-0.2, 0.44, lerp(40, 100, s), true), hindNear: f(lerp(0.32, 0.1, s), 0.58, lerp(55, 90, s)), hindFar: f(lerp(0.32, 0.1, s), 0.58, lerp(55, 90, s), true) }
+        };
+    }
+
+
+    // ─── the small mind ──────────────────────────────────────────────────────
+    function setMode(A, mode, blendFor) {
+        A.mode = mode; A.t = 0;
+        A.from = A.pose; A.blend = A.from ? 0 : 1; A.blendFor = blendFor || 0.28;
+    }
+
+    // how big the fox is at depth y, and how far it can go
+    const sizeAt = (A, y) => Math.min(VW * 0.3, A.home.k * (0.35 + 0.65 * (y - HORIZON) / (A.home.Y - HORIZON)));
+    const depth = A => [lerp(HORIZON, A.home.Y, 0.4), VH - 34];
+    const room = k => [Math.min(1.3 * k, VW / 2), Math.max(VW - 1.3 * k, VW / 2)];
+
+    function goTo(A, x, y, exact) {
+        const [y0, y1] = depth(A);
+        y = clamp(y, y0, y1);
+        const [a, b] = room(sizeAt(A, y));
+        A.goal = [exact ? x : clamp(x, a, b), y];
+        const dx = A.goal[0] - A.X;
+        if (Math.hypot(dx, A.goal[1] - A.Y) < 5) return false;
+        if (Math.abs(dx) > 2) A.dir = dx < 0 ? 1 : -1;
+        setMode(A, 'walk');
+        return true;
+    }
+
+    // hunt at a point: walk to one leap away, on whichever side has room, then pounce
+    function hunt(x, y) {
+        const A = alive;
+        if (!A || A.goingHome || ['peel', 'hop', 'pounce', 'settle'].includes(A.mode)) return;
+        const [y0, y1] = depth(A); y = clamp(y, y0, y1);
+        const k = sizeAt(A, y), [a, b] = room(k);
+        x = clamp(x, 0.45 * k, VW - 0.45 * k);
+        // a full leap where there is room for it, a shorter one on a narrow screen
+        const leap = s => Math.min(POUNCE_REACH, (s > 0 ? b - x : x - a) / k);
+        let side = A.X >= x ? 1 : -1;
+        if (leap(side) < 1.7 && leap(-side) > leap(side)) side = -side;
+        A.reach = Math.max(1.15, leap(side));
+        A.prey = side; A.sit = false;
+        if (!goTo(A, x + side * A.reach * k, y)) startPounce(A);
+    }
+
+    function startPounce(A) {
+        A.dir = A.prey; A.prey = null;
+        A.R.preyX = -A.reach * A.R.K;
+        setMode(A, 'pounce'); A.t = A.R.t = 1.35;
+    }
+
+    function think(A) {
+        if (A.goingHome) {
+            if (goTo(A, A.home.X, A.home.Y, true)) return;
+            A.dir = A.home.dir; setMode(A, 'settle', 0.7); return;
+        }
+        if (A.prey) { startPounce(A); return; }
+        const roll = Math.random();
+        A.sit = false;
+        if (roll < 0.5) { const [y0, y1] = depth(A), far = (Math.random() < 0.5 ? -1 : 1) * random(0.2, 0.5) * VW; if (goTo(A, A.X + far, clamp(A.Y + random(-0.12, 0.12) * VH, y0, y1))) return; }
+        if (roll < 0.62) { hunt(random(0.15, 0.85) * VW, A.Y); return; }
+        setMode(A, 'idle', 0.45);
+        A.sit = roll > 0.72; A.idleFor = (A.sit ? 4 : 1.5) + Math.random() * 3;
+    }
+
+    const kick = (A, lx, n, force) => burst(A.X + A.dir * lx * A.k, A.Y, n, force, A.k / 236);
+
+    function updateAlive(A, dt) {
+        const R = A.R, K = R.K, P = POUNCE;
+        A.t += dt; A.age += dt;
+        A.fade = A.mode === 'settle' ? smooth(0.2, 1.1, A.t) : 1 - smooth(0.1, PEEL, A.age);
+        let p = null;
+
+        // it looks at the pointer when that is in front of it
+        let look = 0.05 * Math.sin(clock * 0.7);
+        if (A.pointer && A.mode === 'idle') {
+            const dx = (A.X - A.pointer[0]) * A.dir - 0.9 * A.k, dy = A.pointer[1] - (A.Y - 1.1 * A.k);
+            if (dx > 0) look = clamp(-Math.atan2(dy, dx + 0.6 * A.k) * 0.7, -0.45, 0.5);
+        }
+        A.look = lerp(A.look, look, 1 - Math.exp(-dt * 5));
+
+        if (A.mode === 'peel') {
+            p = A.home.pose;
+            if (A.t > PEEL) { applyPose(R, p); A.pose = p; setMode(A, 'hop', 0.3); burst(A.X, A.Y - 0.5 * A.k, 34, 0.6, A.k / 236); }
+        }
+        if (A.mode === 'hop') {
+            const s = clamp(A.t / 0.8, 0, 1);
+            const [a, b] = room(A.k);
+            A.X = lerp(A.home.X, clamp(A.home.X - A.home.dir * 0.75 * A.k, a, b), s);
+            p = hopPose(R, s);
+            p.y -= (0.12 * (1 - s) + 1.5 * s * (1 - s)) * K;           // off the page, over its edge, into the snow
+            if (s >= 1) { kick(A, 0, 26, 0.6); leave(A, p); setMode(A, 'idle', 0.3); A.idleFor = 1.1; p = null; }
+        }
+        if (A.mode === 'walk') {
+            const dx = A.goal[0] - A.X, dy = A.goal[1] - A.Y, left = Math.hypot(dx, dy), turned = Math.abs(A.face - A.dir) < 0.2;
+            const stride = WALK.reach / WALK.stance * A.k, step = turned ? Math.min(left, stride / WALK.period * (A.prey || A.goingHome ? 1.7 : 1) * dt) : 0;
+            if (left > 0) { A.X += dx / left * step; A.Y += dy / left * step; }
+            A.k = sizeAt(A, A.Y);
+            A.gait += step / stride;
+            p = walkPose(R, A.gait);
+            // a print for every forefoot that comes down
+            const down = [0, 0.5].map(h => Math.floor(A.gait + WALK.lag + h));
+            if (A.step) down.forEach((n, far) => { if (n > A.step[far]) A.prints.push([A.X + A.dir * (LEGS.fore.pivot[0] - 0.02 - WALK.reach / 2) * A.k, A.Y + (far ? -11 : 5) * A.k / 352, A.k, A.dir, clock]); });
+            A.step = down;
+            if (left < 1) { leave(A, p); think(A); p = null; }
+        }
+        if (A.mode === 'idle' && !p) {
+            p = A.sit ? sitPose(R, A) : standPose(R, A);
+            if (A.t > A.idleFor || A.goingHome) { if (!A.pose) leave(A, p); think(A); p = null; }
+        }
+        if (A.mode === 'pounce') {
+            const before = R.t;
+            if (Math.abs(A.face - A.dir) > 0.2) A.t = 1.35;
+            p = pouncePose(R, A.t);
+            const passed = at => before < at && R.t >= at, prey = -A.reach;
+            if (passed(P.launch)) kick(A, 0.45, 26, 0.55);
+            if (passed(P.entry - 0.04)) kick(A, prey - 0.1, 110, 1);
+            if (R.t > P.entry + 0.4 && R.t < P.out - 0.5 && Math.random() < dt * 14) kick(A, prey + (Math.random() - 0.3) * 0.5, 3, 0.5);
+            if (passed(P.land)) kick(A, 0, 18, 0.4);
+            if (A.t > P.end - 0.15) { leave(A, p); setMode(A, 'idle', 0.4); A.idleFor = 1.5; p = null; }
+        }
+        if (A.mode === 'settle') { p = A.home.pose; if (A.t > 1.15) return true; }
+
+        A.face += clamp(A.dir - A.face, -dt * 9, dt * 9);       // turns round like a paper cut-out
+        if (!p) p = A.pose;
+        applyPose(R, p);
+        if (A.blend < 1 && A.from) {
+            A.blend = Math.min(1, A.blend + dt / A.blendFor);
+            p = mixPose(A.from, p, smooth(0, 1, A.blend));
+            applyPose(R, p);
+        }
+        A.pose = p;
+        return false;
+    }
+    function leave(A, p) { applyPose(A.R, p); A.pose = p; }
+
+    function drawAlive(ctx, A, twAngle) {
+        const R = A.R, K = R.K, P = POUNCE;
+        if (A.fade > 0) { ctx.save(); ctx.globalAlpha = A.fade; ctx.drawImage(A.others, 0, 0, VW, VH); ctx.restore(); }
+        const hollow = A.mode === 'settle' ? 0 : 1 - smooth(PEEL + 1.2, PEEL + 3.5, A.age);     // the empty place fills up with snow
+        if (hollow > 0) { ctx.save(); ctx.globalAlpha = hollow; ctx.drawImage(A.hollow, 0, 0, VW, VH); ctx.restore(); }
+
+        A.prints = A.prints.filter(q => clock - q[4] < 24);
+        for (const [x, y, k, dir, born] of A.prints) { ctx.save(); ctx.translate(x, y); ctx.scale(dir * k / K, k / K); drawPrint(R, ctx, 0, 0, 1 - smooth(14, 24, clock - born)); ctx.restore(); }
+
+        if (A.mode === 'peel') {                // still a picture: lifted off the page, with a growing shadow
+            const u = smooth(0, PEEL, A.t), cx = A.X, cy = A.Y - 0.7 * A.k;
+            ctx.save();
+            ctx.translate(cx, cy - 0.12 * A.k * u); ctx.rotate(REDUCED ? 0 : 0.035 * u * Math.sin(A.t * 19)); ctx.scale(1 + 0.06 * u, 1 + 0.06 * u); ctx.translate(-cx, -cy);
+            ctx.shadowColor = `rgba(40,48,80,${(0.5 * u).toFixed(3)})`; ctx.shadowBlur = 24 * u * PX; ctx.shadowOffsetX = 8 * u * PX; ctx.shadowOffsetY = 20 * u * PX;
+            ctx.drawImage(A.cut, 0, 0, VW, VH);
+            ctx.restore();
+            return;
+        }
+        const s = A.k / K, pouncing = A.mode === 'pounce';
+        ctx.save();
+        ctx.translate(A.X, A.Y); ctx.scale(s * (Math.abs(A.face) < 0.06 ? 0.06 : A.face), s);
+        if (A.mode === 'settle') { const edge = Math.max(A.X, VW - A.X) / s + 60; ctx.save(); ctx.globalAlpha = A.fade; R.time0 = 0; drawTrail(R, ctx, true, edge); drawTrail(R, ctx, false, edge); ctx.restore(); }
+        const height = clamp((-0.7 * K - A.pose.y) / (1.5 * K), 0, 1);
+        softEllipse(ctx, A.pose.x + 0.12 * K, 6, 1.1 * K * (1 - 0.25 * height), 0.13 * K, R.pal.shadowDeep, 0.5 * (1 - 0.6 * height));
+        const dived = pouncing ? smooth(P.entry, P.entry + 0.1, R.t) * (1 - smooth(P.land + 0.3, P.end - 0.2, R.t)) : 0;
+        if (pouncing) drawVole(R, ctx);
+        if (dived > 0) drawHole(R, ctx, dived);
+        ctx.save();
+        if (pouncing && R.t > P.launch + 0.6 && R.t < P.out + 0.1) { ctx.beginPath(); ctx.rect(-6 * K, -9 * K, 12 * K, 9 * K + 4); ctx.clip(); }
+        drawAwakeFox(R, ctx, twAngle);
+        ctx.restore();
+        if (dived > 0) drawHoleLip(R, ctx, dived);
+        ctx.restore();
+    }
+
+    // ─── pointer and keyboard ────────────────────────────────────────────────
+    const scenePoint = e => { const r = document.getElementById('canvas-container').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; };
+    window.addEventListener('pointermove', e => { if (alive) alive.pointer = scenePoint(e); }, { passive: true });
+    document.getElementById('canvas-container').addEventListener('click', e => { if (alive) hunt(...scenePoint(e)); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') { if (alive) sendHome(); else if (aliveWaiting) toggleAlive(); } });
+
+    function toggleControls() {
+        const open = document.getElementById('panel').classList.toggle('open');
+        document.getElementById('toggle-controls').setAttribute('aria-expanded', String(open));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1520,7 +2212,6 @@
     function updateColor(colorId, value) {
         const idx = { color1: 0, color2: 1, color3: 2 }[colorId];
         params.colorPalette[idx] = value;
-        document.getElementById(colorId + '-value').textContent = value;
         scheduleRebuild();
     }
 
@@ -1531,15 +2222,15 @@
     function updateSeedDisplay() {
         document.getElementById('seed-input').value = params.seed;
         const box = document.getElementById('canvas-container');
-        if (box) box.setAttribute('aria-label', 'A red fox asleep in falling snow, seed ' + params.seed);
+        if (box) box.setAttribute('aria-label', (alive ? 'A red fox, loose from the picture, roaming a winter wood' : 'One red fox three times in falling snow: pouncing, walking and asleep') + ', seed ' + params.seed);
         // keep the seed in the address bar, so a fox can be bookmarked or shared
         try {
             const url = new URL(location.href);
             const plain = !url.searchParams.has('seed') && params.seed === defaultParams.seed;   // first visit keeps a clean address
             if (!plain && url.searchParams.get('seed') !== String(params.seed)) {
                 url.searchParams.set('seed', params.seed);
-                history.replaceState(null, '', url);
             }
+            if (url.href !== location.href) history.replaceState(null, '', url);
         } catch (e) { /* file:// or sandboxed frames: the URL just stays as it is */ }
     }
 
@@ -1555,11 +2246,11 @@
 
     const MAX_SEED = 999999999;
 
-    // A fox takes a few hundred ms to build. Seed buttons update the number at once and
+    // Three foxes take a few hundred ms to build. Seed buttons update the number at once and
     // build once the clicking stops, so a burst of clicks costs one build instead of one per click.
     function scheduleSeedBuild() {
         clearTimeout(rebuildTimer);
-        rebuildTimer = setTimeout(initializeSystem, 120);
+        rebuildTimer = setTimeout(() => initializeSystem(), 120);
     }
 
     function updateSeed() {
@@ -1597,19 +2288,19 @@
         const seed = params.seed;
         params = JSON.parse(JSON.stringify(defaultParams));
         params.seed = seed;
-        for (const name of ['furDensity', 'furLength', 'fluffiness', 'tailCurl', 'snowfall', 'wind', 'breath']) {
+        for (const name of ['furDensity', 'furLength', 'fluffiness', 'tailCurl', 'snowfall', 'wind', 'breath', 'pace']) {
             document.getElementById(name).value = params[name];
             document.getElementById(name + '-value').textContent = formatValue(name, params[name]);
         }
         ['color1', 'color2', 'color3'].forEach((id, i) => {
             document.getElementById(id).value = params.colorPalette[i];
-            document.getElementById(id + '-value').textContent = params.colorPalette[i];
         });
         updateSeedDisplay();
         initializeSystem();
     }
 
     window.addEventListener('load', function () {
+        updateAliveDisplay();
         updateSeedDisplay();
         // p5.js comes from a CDN; if it did not load, say so instead of "Growing a coat…" forever
         if (typeof p5 === 'undefined') {
@@ -1618,15 +2309,6 @@
         }
     });
 
-    // On a phone the fox scrolls out of view while you use the controls; pause drawing then to save battery
-    if ('IntersectionObserver' in window) {
-        new IntersectionObserver(entries => {
-            if (typeof isLooping !== 'function' || !fox) return;
-            const visible = entries[entries.length - 1].isIntersecting;
-            if (visible && !isLooping()) loop();
-            else if (!visible && isLooping()) noLoop();
-        }).observe(document.getElementById('canvas-container'));
-    }
 </script>
 
 </body>

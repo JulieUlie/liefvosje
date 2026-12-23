@@ -1,17 +1,17 @@
 # Liefvosje — CLAUDE.md
 
-Generative artwork: a red fox curled asleep in falling snow, fur grown strand by strand from a flow field. Seeded (`?seed=N`).
+Generative artwork: one red fox shown three times in one full-window snow scene (pouncing, walking, asleep), fur grown strand by strand from a flow field, controls floating on top. **Alive** frees the middle fox. Seeded (`?seed=N`).
 
-**Current version: v4** (30 Nov 2026, mobile polish). Bump this line and add a README "What's new" section on each release.
+**Current version: v5** (23 Dec 2026, one scene, three poses, Alive; live since 23 Dec 2026). Bump this line and add a README "What's new" section on each release.
 
 Live: https://liefvosje.julietous.workers.dev
 
 ## Layout
 
 ```
-site/index.html          The whole app: page, CSS, controls and the p5.js sketch (one file, ~74 KB)
+site/index.html          The whole app: page, CSS, controls and the p5.js sketch (one file, ~127 KB)
 site/favicon.svg
-tests/smoke.test.mjs     10 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
+tests/smoke.test.mjs     14 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
 wrangler.jsonc           Cloudflare Workers static assets, publishes ./site only
 README.md                Public README (also pushed to GitHub); has a changelog per version
 liefvosje-philosophy.md  Artistic intent; read before changing the look or motion
@@ -34,12 +34,14 @@ npx wrangler deploy                              # deploy (only when asked)
 ## Sketch architecture (site/index.html)
 
 - `params` object holds slider/colour state; `defaultParams` is a deep copy for "Reset sliders" (keeps the seed). Params in `REBUILD_PARAMS` (`furDensity`, `furLength`, `fluffiness`, `tailCurl`) trigger a debounced rebuild (`scheduleRebuild`); others apply live.
-- Fixed logical canvas `W = H = 1200`; `DPR` capped at 1.5 for offscreen layers.
-- `setup()` → `hashSeed()` → `initializeSystem()` builds the fox (`fox` object: body, ears, tail …) from the seed; `regrow()` restarts the grow-in (`GROW_FRAMES`).
+- Scene units: `measure()` sets `VW × VH` (1000 high on wide windows, 640 wide on tall ones), `HORIZON` and `PX` (canvas pixels per unit). Each fox keeps its own ~1200-unit coordinates; `layout()` places them as `actors` (below the controls, mirrored when `flip`), `toScene()` / `toLocal()` convert. `RES` = resolution of the fur layers.
+- `setup()` → `initializeSystem()` builds `foxes.{pouncing,walking,sleeping}` from the same seed; `fox` is the middle, walking one. `buildBackdrop()` paints the wood once; a resize only redoes layout and backdrop. `regrow()` restarts the grow-in (`GROW_FRAMES`).
 - Shapes are signed distance fields (`sdEllipse`, `sdSegment`, `sdTriangle`, `smin`) giving pseudo-normals, contact shadows and rim light. Fur strands are tapered polygons integrated through a direction field (log spiral on torso, splay along tail, radial from nose), in three passes (underfur, coat, guard hairs).
-- Layers are prerendered to offscreen canvases and drawn with `blit()`; `draw()` only animates breath, ear twitch, snow, vapour.
+- Poses: `buildFox(pose)` draws the seed's traits first (order must not change, or existing foxes change), then `buildAwake()` handles walking/pouncing: a side-view body in a rest frame (`K` = shoulder-to-hip), one fur layer per segment, posed each frame by `solveWalk()` / `solvePounce()` → `applyPose()` → `solveLeg()` (IK). Leap choreography = `POUNCE` times + `POUNCE_KEYS`; gait = `WALK`.
+- Alive: `startAlive()` takes stills (others, cut-out, hollow) and reuses the walking fox's skeleton around the ground point below its body. `updateAlive()` is the state machine (peel, hop, idle, walk, pounce, settle), `hunt(x, y)` answers clicks, `endAlive()` must restore `R.ground` / `R.at0`. `Math.random()` is fine for behaviour, not for looks.
+- Layers are prerendered to offscreen canvases and drawn with `blit()`; in the still picture `draw()` only animates breath, blinks, ear twitch, snow, vapour.
 - Colour helpers: `hexToRgb`, `mix`, `shift` (HSL), `buildPalette()` from `params.colorPalette`.
-- Respects `prefers-reduced-motion` (`REDUCED`); pauses drawing when scrolled out of view on phones; shows a message if p5.js fails to load.
+- Respects `prefers-reduced-motion` (`REDUCED`); shows a message if p5.js fails to load.
 
 ## Conventions
 
