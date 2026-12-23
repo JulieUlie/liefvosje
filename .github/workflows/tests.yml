@@ -1,6 +1,6 @@
 name: tests
 
-# Every push runs the 31 smoke and screen-format tests (Node's test runner + Playwright's Chromium) against ./site, served locally.
+# Every push runs the 32 smoke and screen-format tests (Node's test runner + Playwright's Chromium) against ./site, served locally.
 # The tests borrow Playwright from a sibling folder (../applytrack, as on the author's machine), so it is installed there.
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir -p ../applytrack && cd ../applytrack
           echo '{"name":"playwright-host","private":true}' > package.json
-          npm install --no-audit --no-fund @playwright/test
+          npm install --no-audit --no-fund @playwright/test @axe-core/playwright
           # the runner's Microsoft apt source sometimes answers 403, which breaks the browser's system packages; Chromium does not need it
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           npx playwright install --with-deps chromium
