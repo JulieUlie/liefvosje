@@ -33,6 +33,11 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
 
+## What's new in v7 (23 Dec 2026): smoother turning
+
+- **Four times as many angles:** the loose fox is now painted from 49 sides for the body and 97 for the head and ears (v6 had 13 and 25), so it turns and looks round more evenly.
+- **Just as quick:** it starts with the same few sides as v6 and fills in the rest a few milliseconds at a time, so Alive does not have to wait for them. The frame times are the same as in v6, for about 24 MB of extra memory on a phone.
+
 ## What's new in v6 (23 Dec 2026): it turns, it glitters, it talks
 
 - **A real turn:** the loose fox grows a second coat in three dimensions, painted from 13 sides for the body and 25 for the head. It can walk toward you or away from you, look round, and chase its own tail.
@@ -74,7 +79,7 @@ python -m http.server --directory site
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-31 tests in `tests/` (18 smoke tests and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
+32 tests in `tests/` (18 smoke tests, an axe accessibility scan and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
 
 ```bash
 node --test tests/                                                  # serves ./site itself

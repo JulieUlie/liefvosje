@@ -462,7 +462,7 @@
         const ctx = drawingContext;
         const grown = growFrame >= GROW_FRAMES;
         if (aliveWaiting && grown) startAlive();
-        if (grown && clock - lastStep > 0.014) { lastStep = clock; stepSolid(dt > 0.025 ? 2 : 4); }      // the other sides of the fox, a little at a time, so Alive can start at once
+        if (grown && clock - lastStep > 0.014) { lastStep = clock; stepSolid((dt > 0.025 ? 2 : 4) - (fox.solid && fox.solid.ready ? 1 : 0)); }      // the other sides of the fox, a little at a time, so Alive can start at once
         ctx.drawImage(backdrop, 0, 0, VW, VH);
         drawGlints(ctx);
         drawFlakes(ctx, 0, 0.34, dt);
@@ -1999,10 +1999,12 @@
     // THE FOX IN THE ROUND
     // To turn, the loose fox needs more than a side. The same distance fields that shaped the profile get a third
     // axis, one coat of strands is grown on that solid, and the coat is painted from every side
-    // (body every 15 degrees, head every 7.5, tail-on to nose-on; the rest is a mirror image). Yaw 0 is the profile facing left, 90° looks at you.
+    // (first every 15 degrees for the body and 7.5 for the head, enough to come alive; then the angles in between are
+    // filled in, down to VIEWS; tail-on to nose-on, the rest is a mirror image). Yaw 0 is the profile facing left, 90° looks at you.
     // ═══════════════════════════════════════════════════════════════════════
 
     const TILT = 0.2;       // TILT: how much lower on screen something nearer stands
+    const VIEWS = { body: [13, 49], head: [25, 97] };      // sides painted at first and in the end: 3.75 and 1.9 degrees apart
     let solidJob = null;
 
     function mulberry(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -2044,6 +2046,7 @@
             len: (u, v) => (6 + 13 * smooth(-0.15, 0.4, u) * smooth(-0.2, 0.2, v) + 5 * smooth(-0.35, 0.2, u)) * fur, lift: 0.14, soft: 0.45, ears: true
         };
 
+        const todo = [];
         for (const [name, spec] of [['rear', torso(rear, 1)], ['front', torso(front, -1)], ['head', headSpec]]) {
             let hairs = []; const groups = { [name]: hairs }, { sdf, box: b } = spec, N = Math.round(spec.n * dens), shell = 0.05, e = 0.01;
             const add = (u, v, z, n, d, c, ao, len, w, thin) => {
@@ -2078,18 +2081,24 @@
                 }
             }
             yield;
-            const N2 = spec.ears ? 25 : 13;
-            for (const g in groups) {
-                S.frames[g] = [];
-                for (let i = 0; i < N2; i++) { const yaw = (i / (N2 - 1) - 0.5) * Math.PI, L = S.frames[g][i] = solidLayer(F, groups[g], yaw); L.fine = !!spec.ears; yield* paintSide(F, L, groups[g], yaw); }
-            }
+            for (const g in groups) { S.frames[g] = []; todo.push([g, groups[g], VIEWS[spec.ears ? 'head' : 'body'], !!spec.ears]); }
         }
+        const paint = function* (g, hairs, u, fine) {
+            const yaw = (u - 0.5) * Math.PI, L = solidLayer(F, hairs, yaw), list = S.frames[g]; L.fine = fine; L.yaw = yaw;
+            yield* paintSide(F, L, hairs, yaw);
+            let at = list.length; while (at > 0 && list[at - 1].yaw > yaw) at--;
+            list.splice(at, 0, L);                       // it joins the others only once it is finished
+        };
+        for (const [g, hairs, [n], fine] of todo) for (let i = 0; i < n; i++) yield* paint(g, hairs, i / (n - 1), fine);
 
         // where the eyes sit: the profile's own spot, pushed out to the surface, with the slope of the face there
         const zAt = (u, v) => { let z = 0.9; while (z > 0 && headSdf(u, v, z) > 0) z -= 0.004; return z; };
         const z0 = zAt(-0.34, -0.035);
         S.eye = { z: z0, du: clamp((zAt(-0.27, -0.035) - zAt(-0.41, -0.035)) / 0.14, 0.5, 0.85), dv: clamp((zAt(-0.34, 0.025) - zAt(-0.34, -0.095)) / 0.12, -0.3, 0.3) };
         S.np = np; S.ready = true;
+        // halve the steps, and halve them again
+        for (let k = 2; k <= 4; k *= 2) for (const [g, hairs, [n, all], fine] of todo) { const m = (n - 1) * k; if (m < all) for (let i = 1; i < m; i += 2) yield* paint(g, hairs, i / m, fine); }
+        S.full = true;
     }
 
     function solidLayer(F, hairs, yaw) {          // just as large as this side needs
@@ -2152,7 +2161,7 @@
     // grown a few milliseconds at a time, so the snow keeps falling smoothly meanwhile
     function stepSolid(ms) {
         if (!solidJob || solidJob.F !== fox) solidJob = { F: fox, it: growSolid(fox) };
-        if (fox.solid && fox.solid.ready) return true;
+        if (fox.solid && fox.solid.full) return true;
         const end = performance.now() + ms;
         do if (solidJob.it.next().done) return true; while (performance.now() < end);
         return false;
@@ -2164,7 +2173,8 @@
         return Math.abs(yaw) <= Math.PI / 2 ? [yaw, 1] : [(yaw > 0 ? Math.PI : -Math.PI) - yaw, -1];
     }
     function drawSide(ctx, frames, yaw) {
-        const n = frames.length, t = clamp((yaw / Math.PI + 0.5) * (n - 1), 0, n - 1), i = Math.min(n - 2, Math.floor(t)), f = t - i, a = ctx.globalAlpha, A = frames[i], B = frames[i + 1];
+        let i = 0, j = frames.length - 1; while (j - i > 1) { const m = (i + j) >> 1; if (frames[m].yaw <= yaw) i = m; else j = m; }
+        const A = frames[i], B = frames[j], f = clamp((yaw - A.yaw) / (B.yaw - A.yaw), 0, 1), a = ctx.globalAlpha;
         // both sides are stretched to the outline in between, and one of them is always solid: no ghost edges
         const x0 = lerp(A.span[0], B.span[0], f), x1 = lerp(A.span[1], B.span[1], f);
         const one = (L, o) => { if (o < 0.02) return; const k = (x1 - x0) / (L.span[1] - L.span[0]); ctx.save(); ctx.globalAlpha = a * Math.min(1, o); ctx.transform(k, 0, 0, 1, x0 - L.span[0] * k, 0); blit(ctx, L); ctx.restore(); };

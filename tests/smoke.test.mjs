@@ -15,6 +15,7 @@ import { FORMATS, fitProblems } from './formats.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(here, '../../applytrack/package.json'));
 const { chromium } = require('@playwright/test');
+const { default: AxeBuilder } = require('@axe-core/playwright');
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 let server, browser, base = process.env.BASE_URL;
@@ -248,9 +249,10 @@ test('it really turns: the coat is painted from every side and the turn is even'
         const A = alive; while (A.mode !== 'idle') updateAlive(A, 1 / 60);
         const from = A.yaw; let most = 0, was = A.yaw, front = 0; turn(A, A.yaw + Math.PI, () => setMode(A, 'idle'));
         for (let i = 0; i < 400 && A.mode === 'turn'; i++) { updateAlive(A, 1 / 60); most = Math.max(most, Math.abs(A.yaw - was)); was = A.yaw; front = Math.max(front, Math.abs(Math.sin(A.yaw))); if (i % 4 === 0) redraw(); }
-        return { ready: fox.solid.ready, turned: Math.abs(A.yaw - from), most, front };
+        return { ready: fox.solid.ready, views: Object.values(fox.solid.frames).map(l => [l.length, l.every((v, i) => !i || v.yaw > l[i - 1].yaw)]), turned: Math.abs(A.yaw - from), most, front };
     });
     assert.ok(r.ready);
+    assert.deepEqual(r.views, [[49, true], [49, true], [97, true], [97, true], [97, true]], 'every angle painted once, in order');
     assert.ok(Math.abs(r.turned - Math.PI) < 0.2, `turned ${r.turned.toFixed(2)}`);
     assert.ok(r.front > 0.95, 'passes nose-on or tail-on');
     assert.ok(r.most < 0.25, `${r.most.toFixed(2)} rad in one frame`);
@@ -348,3 +350,10 @@ for (const f of FORMATS) {
         await context.close();
     });
 }
+
+test('no WCAG A/AA problems (axe)', async () => {
+    const { page, context } = await open();
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`), []);
+    await context.close();
+});
