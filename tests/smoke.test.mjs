@@ -2,7 +2,7 @@
 // Playwright comes from apps/applytrack (no node_modules here). Run from apps/liefvosje:
 //   node --test tests/                      (serves ./site on a free local port)
 //   BASE_URL=https://liefvosje.julietous.workers.dev node --test tests/
-// p5.js loads from cdnjs, so the tests need a network connection; Google Fonts are blocked to keep them fast.
+// The page needs nothing from elsewhere but Google Fonts, and those are blocked here to keep the tests fast.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -41,17 +41,16 @@ after(async () => {
     server?.close();
 });
 
-// Opens a page and waits until p5 has built the first fox
-async function open(path = '/', { width = 1280, height = 900, blockP5 = false } = {}) {
+// Opens a page and waits until it has built the first fox
+async function open(path = '/', { width = 1280, height = 900 } = {}) {
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-    if (blockP5) await page.route(/p5(\.min)?\.js/, r => r.abort());
     await page.goto(base + path);
-    if (!blockP5) await page.waitForFunction(() => typeof fox !== 'undefined' && fox && document.querySelector('#canvas-container canvas'));
+    await page.waitForFunction(() => typeof fox !== 'undefined' && fox && document.querySelector('#canvas-container canvas'));
     return { page, context, errors };
 }
 
@@ -143,14 +142,25 @@ test('phone: everything fits one screen and the sliders open on request', async 
     await context.close();
 });
 
-test('shows a clear message when p5.js cannot load', async () => {
-    const { page, context } = await open('/', { blockP5: true });
-    await page.waitForFunction(() => /did not load/.test(document.querySelector('.loading').textContent));
+test('needs no script from anywhere else, and a seed still gives the fox it always gave', async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 789 } }), page = await context.newPage(), hosts = new Set();
+    page.on('request', q => hosts.add(new URL(q.url()).host));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    await page.goto(base + '/?seed=777');
+    await page.waitForFunction(() => fox);
+    assert.deepEqual([...hosts].filter(x => x !== new URL(base).host && !/^fonts\./.test(x)), []);
+    // every strand of the coat, added up; this number was the same in v5, which still used p5.js
+    const sum = await page.evaluate(() => {
+        noLoop(); let h = 0; const add = v => { h = Math.imul(h ^ (v * 1000 | 0), 16777619) >>> 0; };
+        for (const k in foxes) for (const L of foxes[k].layers) for (const o of L.ops) if (o.p) { for (const v of o.p) add(v); add(o.w); }
+        return h;
+    });
+    assert.equal(sum, 2390208665);
     await context.close();
 });
 
 // moves the loose fox on by hand until f(alive) is true, so nothing depends on the speed of the machine
-const advance = (page, f) => page.evaluate(src => { const done = eval(src); noLoop(); for (let n = 0; n < 4000 && alive && !done(alive); n++) if (updateAlive(alive, 1 / 60)) endAlive(); redraw(); return alive && alive.mode; }, f);
+const advance = (page, f) => page.evaluate(src => { const done = eval(src); noLoop(); for (let n = 0; n < 9000 && alive && !done(alive); n++) if (updateAlive(alive, 1 / 60)) endAlive(); redraw(); return alive && alive.mode; }, f);
 
 test('one scene holds the same fox three times, clear of the controls', async () => {
     for (const size of [{ width: 1366, height: 641 }, { width: 1920, height: 953 }, { width: 393, height: 659 }, { width: 810, height: 1080 }]) {
@@ -208,6 +218,7 @@ test('the paws stay put on the snow and the leap has no jumps', async () => {
         const A = alive, sole = () => mApply(A.R.rig.mLegs.hindNear[2], RX, RY + LEGS.hind.len[2] * A.R.K);
         while (A.mode !== 'idle') updateAlive(A, 1 / 60);
         goTo(A, A.X > VW / 2 ? 0 : VW, A.Y);
+        while (A.mode === 'turn') updateAlive(A, 1 / 60);      // it first turns round
         let slide = 0, jump = 0, prev = null;
         while (A.mode === 'walk') {
             updateAlive(A, 1 / 60);
@@ -219,7 +230,7 @@ test('the paws stay put on the snow and the leap has no jumps', async () => {
         let last = null;
         for (let i = 0; i < 1500 && !(A.mode === 'idle' && A.t > 0.5 && last && i > 60); i++) {
             updateAlive(A, 1 / 60);
-            const at = [A.X + A.dir * A.pose.x * A.k / A.R.K, A.Y + A.pose.y * A.k / A.R.K];
+            const at = [A.X + Math.cos(A.yaw) * A.pose.x * A.k / A.R.K, A.Y + A.pose.y * A.k / A.R.K];
             if (last) jump = Math.max(jump, Math.hypot(at[0] - last[0], at[1] - last[1]) / A.k);
             last = at;
         }
@@ -227,6 +238,95 @@ test('the paws stay put on the snow and the leap has no jumps', async () => {
     });
     assert.ok(r.slide < 1, `paw slides ${r.slide.toFixed(2)} units per frame`);
     assert.ok(r.jump < 0.13, `body jumps ${r.jump.toFixed(2)} body lengths in one frame`);
+    await context.close();
+});
+
+test('it really turns: the coat is painted from every side and the turn is even', async () => {
+    const { page, context, errors } = await open('/?seed=4242');
+    const r = await page.evaluate(() => {
+        noLoop(); growFrame = GROW_FRAMES; growStep(1); while (!stepSolid(50)); startAlive();
+        const A = alive; while (A.mode !== 'idle') updateAlive(A, 1 / 60);
+        const from = A.yaw; let most = 0, was = A.yaw, front = 0; turn(A, A.yaw + Math.PI, () => setMode(A, 'idle'));
+        for (let i = 0; i < 400 && A.mode === 'turn'; i++) { updateAlive(A, 1 / 60); most = Math.max(most, Math.abs(A.yaw - was)); was = A.yaw; front = Math.max(front, Math.abs(Math.sin(A.yaw))); if (i % 4 === 0) redraw(); }
+        return { ready: fox.solid.ready, turned: Math.abs(A.yaw - from), most, front };
+    });
+    assert.ok(r.ready);
+    assert.ok(Math.abs(r.turned - Math.PI) < 0.2, `turned ${r.turned.toFixed(2)}`);
+    assert.ok(r.front > 0.95, 'passes nose-on or tail-on');
+    assert.ok(r.most < 0.25, `${r.most.toFixed(2)} rad in one frame`);
+    assert.deepEqual(realErrors(errors), []);
+    await context.close();
+});
+
+test('left alone it does all sorts of things, never the same twice in a row, and stays in the picture', async () => {
+    const { page, context, errors } = await open('/?seed=777');
+    const r = await page.evaluate(() => {
+        noLoop(); growFrame = GROW_FRAMES; growStep(1); while (!stepSolid(50)); startAlive();
+        const A = alive, seen = new Set(), said = new Set(); let twice = 0, out = 0, last = null, bad = 0;
+        cry = (a, n) => { said.add(n); if (!SOUNDS[n]) bad++; };
+        for (let i = 0; i < 60 * 900; i++) {
+            clock += 1 / 60; updateAlive(A, 1 / 60); spray.length = Math.min(spray.length, 40); glitter.length = Math.min(glitter.length, 40);
+            if (i % 40 === 0) drawAlive(drawingContext, A, 0);
+            const now = A.mode === 'idle' ? A.act : A.mode === 'walk' ? Object.keys(GAITS).find(k => GAITS[k] === A.gaitKind) : A.mode;
+            if (A.mode === 'idle' && A.act !== 'stand' && A.t < 1 / 60 && last === A.act) twice++;
+            if (A.mode === 'pounce') last = null;                  // after a dive it always shakes itself dry
+            if (A.mode === 'idle' && A.act !== 'stand') last = A.act;
+            seen.add(now); if (!(A.X > 0 && A.X < VW && A.Y > 0 && A.Y < VH + 1 && isFinite(A.pose.y + A.hy + A.yaw))) out++;
+        }
+        return { seen: [...seen], said: [...said], twice, out, bad, acts: Object.keys(ACTS).length, sounds: Object.keys(SOUNDS).length };
+    });
+    assert.ok(r.seen.length >= 16, `only ${r.seen}`);
+    assert.ok(r.said.length >= 20, `only heard ${r.said}`);
+    assert.deepEqual([r.twice, r.out, r.bad], [0, 0, 0]);
+    assert.deepEqual(realErrors(errors), []);
+    await context.close();
+});
+
+test('it comes loose in a shower of glitter, a calm one for who asked for less motion', async () => {
+    const count = [];
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+        const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion }), page = await context.newPage();
+        await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+        await page.goto(base + '/'); await page.waitForFunction(() => fox);
+        count.push(await page.evaluate(() => {
+            noLoop(); growFrame = GROW_FRAMES; growStep(1); startAlive(); deltaTime = 1000 / 60;
+            let most = 0; while (alive.mode === 'peel' || alive.t < 0.05) { redraw(); most = Math.max(most, glitter.length); }
+            deltaTime = 50; for (let i = 0; i < 20 * 4; i++) { redraw(); if (alive.mode === 'idle') glitter = glitter.filter(g => clock - g.born < g.life); }
+            return [most, glitter.length];
+        }));
+        await context.close();
+    }
+    assert.ok(count[0][0] > 100, `${count[0][0]} glints`);
+    assert.ok(count[1][0] > 5 && count[1][0] < count[0][0] / 2, `calm: ${count[1][0]}`);
+    assert.deepEqual([count[0][1], count[1][1]], [0, 0], 'the glitter is gone after a few seconds');
+});
+
+test('sound: every one can be heard and none is too loud, and it can be switched off', async () => {
+    const { page, context, errors } = await open('/?seed=777');
+    const loud = await page.evaluate(async () => {
+        const out = {};
+        await Promise.all(Object.keys(SOUNDS).map(async n => {
+            const o = new OfflineAudioContext(2, 48000 * 2.4, 48000), A = makeAudio(o), to = o.createGain(); to.gain.value = LEVEL[n]; to.connect(A.out);
+            SOUNDS[n]({ audio: A, to, voice: 1.05, last: 0 }, 0.02);
+            const d = (await o.startRendering()).getChannelData(0); let peak = 0, level = 0;
+            for (let i = 0; i < d.length; i += 1200) { let q = 0; for (let j = i; j < Math.min(d.length, i + 2400); j++) { q += d[j] * d[j]; peak = Math.max(peak, Math.abs(d[j])); } level = Math.max(level, q / 2400); }
+            out[n] = [10 * Math.log10(level), peak];
+        }));
+        return out;
+    });
+    assert.ok(Object.keys(loud).length >= 30);
+    for (const [n, [db, peak]] of Object.entries(loud)) assert.ok(db > -44 && db < -14 && peak < 0.95, `${n}: ${db.toFixed(0)} dB, peak ${peak.toFixed(2)}`);
+    const button = page.locator('#sound-button');
+    assert.equal(await button.isVisible(), false);
+    await page.evaluate(() => { growFrame = GROW_FRAMES; growStep(1); });
+    await page.getByRole('button', { name: 'Alive' }).click();
+    await page.waitForFunction(() => alive && audio && audio.ctx.state === 'running');
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    await page.waitForFunction(() => audio.ctx.state === 'suspended');
+    await page.reload(); await page.waitForFunction(() => fox);
+    assert.equal(await page.evaluate(() => soundOn), false);                 // remembered
+    assert.deepEqual(realErrors(errors), []);
     await context.close();
 });
 

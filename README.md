@@ -11,18 +11,18 @@ One red fox, three times in the same winter wood: pouncing on a sound under the 
 - **A living scene:** the coats grow in layer by layer. After that the sleeping fox breathes, ears twitch, eyes blink and snow settles on all three.
 - **Seeded:** the seed decides the proportions, curl direction, coat colour, tail wrap and track route. The same seed always gives the same fox.
 
-It is a single HTML page with vanilla JavaScript on a [p5.js](https://p5js.org/) canvas (loaded from cdnjs), with Poppins and Lora from Google Fonts. There is no build step.
+It is a single HTML page with vanilla JavaScript on a canvas, without libraries; only the Poppins and Lora fonts come from Google Fonts. There is no build step.
 
 **Share a fox:** the seed is kept in the address (`?seed=777`), so every fox can be bookmarked or sent on.
 
-## Performance (22 Dec 2026)
+## Performance (23 Dec 2026)
 
-p5.js loads without holding up the page (`defer`), so the text and controls appear first.
+Measured in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution): the loose fox draws in about 3 ms per frame, where 30 frames per second allows 33. The other sides of the fox are painted a few milliseconds at a time while you look at the picture.
 
 ## Structure
 
 ```
-site/index.html   The whole piece: page, controls and the p5.js sketch
+site/index.html   The whole piece: page, controls, sketch and sounds
 tests/            Smoke tests (Node test runner + Playwright Chromium)
 wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 ```
@@ -32,6 +32,14 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **One HTML file:** a generative artwork is a single sketch. Keeping it in one file makes it easy to read, share and host, with nothing to build.
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
+
+## What's new in v6 (23 Dec 2026): it turns, it glitters, it talks
+
+- **A real turn:** the loose fox grows a second coat in three dimensions, painted from 13 sides for the body and 25 for the head. It can walk toward you or away from you, look round, and chase its own tail.
+- **A mind of its own:** sixteen things to do (sit, lie, nap, listen, sniff, shake, stretch, bow, scratch, wash, dig, snap at snowflakes, call, sneeze and more), five gaits from stalking to bounding, and never the same thing twice in a row. Snow settles on its back and flies off when it shakes.
+- **Glitter:** a band of light runs over the fox as it comes loose, and glitter comes off the coat where it passes. With "reduce motion" switched on it is a calm shimmer.
+- **Sounds:** yips, chirps, sniffs, yawns, a sneeze, snoring, paws in the snow and a chime for the reveal, 32 in all. They are made on the spot with the Web Audio API, so there are no recordings, and every fox has a voice of its own. The button in the corner or the M key switches them off, and the choice is remembered.
+- **Lighter:** p5.js made way for a page of code, and the coat is worked out faster. Every seed still gives exactly the same fox, strand for strand; a test checks that.
 
 ## What's new in v5 (23 Dec 2026): one scene, three poses, and Alive
 
@@ -66,7 +74,7 @@ python -m http.server --directory site
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-27 tests in `tests/` (14 smoke tests and 13 screen formats), using Node's built-in test runner with Playwright's Chromium (they need a network connection for p5.js):
+31 tests in `tests/` (18 smoke tests and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
 
 ```bash
 node --test tests/                                                  # serves ./site itself

@@ -2,22 +2,22 @@
 
 Generative artwork: one red fox shown three times in one full-window snow scene (pouncing, walking, asleep), fur grown strand by strand from a flow field, controls floating on top. **Alive** frees the middle fox. Seeded (`?seed=N`).
 
-**Current version: v5** (23 Dec 2026, one scene, three poses, Alive; live since 23 Dec 2026). Bump this line and add a README "What's new" section on each release.
+**Current version: v6** (23 Dec 2026, 3D turn, behaviours, glitter, sounds; live since 23 Dec 2026). Bump this line and add a README "What's new" section on each release.
 
 Live: https://liefvosje.julietous.workers.dev
 
 ## Layout
 
 ```
-site/index.html          The whole app: page, CSS, controls and the p5.js sketch (one file, ~127 KB)
+site/index.html          The whole app: page, CSS, controls, sketch and sounds (one file, ~203 KB)
 site/favicon.svg
-tests/smoke.test.mjs     14 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
+tests/smoke.test.mjs     18 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
 wrangler.jsonc           Cloudflare Workers static assets, publishes ./site only
 README.md                Public README (also pushed to GitHub); has a changelog per version
 liefvosje-philosophy.md  Artistic intent; read before changing the look or motion
 ```
 
-No package.json, no node_modules, no build step. p5.js 1.7.0 comes from cdnjs, fonts (Poppins, Lora) from Google Fonts.
+No package.json, no node_modules, no build step, no libraries. Fonts (Poppins, Lora) come from Google Fonts. p5.js is gone since v6: the "stage" block keeps its `random()` / `noise()` recipes, so old seeds give the same strands (a test compares the sum).
 
 ## Commands (run from apps/liefvosje)
 
@@ -29,7 +29,7 @@ npx wrangler deploy                              # deploy (only when asked)
 ```
 
 - Tests borrow Playwright from `apps/applytrack` (`createRequire` on `../../applytrack/package.json`); that folder needs its `node_modules` installed.
-- Tests need network for p5.js from cdnjs; Google Fonts are blocked in tests on purpose.
+- Google Fonts are blocked in tests on purpose.
 
 ## Sketch architecture (site/index.html)
 
@@ -39,9 +39,12 @@ npx wrangler deploy                              # deploy (only when asked)
 - Shapes are signed distance fields (`sdEllipse`, `sdSegment`, `sdTriangle`, `smin`) giving pseudo-normals, contact shadows and rim light. Fur strands are tapered polygons integrated through a direction field (log spiral on torso, splay along tail, radial from nose), in three passes (underfur, coat, guard hairs).
 - Poses: `buildFox(pose)` draws the seed's traits first (order must not change, or existing foxes change), then `buildAwake()` handles walking/pouncing: a side-view body in a rest frame (`K` = shoulder-to-hip), one fur layer per segment, posed each frame by `solveWalk()` / `solvePounce()` → `applyPose()` → `solveLeg()` (IK). Leap choreography = `POUNCE` times + `POUNCE_KEYS`; gait = `WALK`.
 - Alive: `startAlive()` takes stills (others, cut-out, hollow) and reuses the walking fox's skeleton around the ground point below its body. `updateAlive()` is the state machine (peel, hop, idle, walk, pounce, settle), `hunt(x, y)` answers clicks, `endAlive()` must restore `R.ground` / `R.at0`. `Math.random()` is fine for behaviour, not for looks.
+- Fox in the round (v6): `growSolid` grows one 3D coat with its own generator and `stepSolid(ms)` paints it from many sides a few ms per frame (`F.solid.ready`); `drawFoxInRound()` hangs legs and tail between projected joints. Yaw 0 = profile left, +90° = toward the viewer; `foldYaw()` mirrors the rest.
+- Behaviour: `ACTS` (what it does standing still), `GAITS`, `think()` picks the next thing, `actEffects()` has the moments inside an act (snow, breath, sounds). `wild` acts are left out under `REDUCED`.
+- Glitter: `shedGlitter()` / `drawShine()` during `PEEL` and on the way back. Sounds: `SOUNDS` + `LEVEL` (loudness per sound, measured) + `cry(A, name, wait)`; audio only starts from the Alive click, `setSound()` remembers the choice in localStorage.
 - Layers are prerendered to offscreen canvases and drawn with `blit()`; in the still picture `draw()` only animates breath, blinks, ear twitch, snow, vapour.
 - Colour helpers: `hexToRgb`, `mix`, `shift` (HSL), `buildPalette()` from `params.colorPalette`.
-- Respects `prefers-reduced-motion` (`REDUCED`); shows a message if p5.js fails to load.
+- Respects `prefers-reduced-motion` (`REDUCED`).
 
 ## Conventions
 
