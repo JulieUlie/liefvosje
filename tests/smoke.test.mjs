@@ -252,7 +252,7 @@ test('it really turns: the coat is painted from every side and the turn is even'
         return { ready: fox.solid.ready, views: Object.values(fox.solid.frames).map(l => [l.length, l.every((v, i) => !i || v.yaw > l[i - 1].yaw)]), turned: Math.abs(A.yaw - from), most, front };
     });
     assert.ok(r.ready);
-    assert.deepEqual(r.views, [[49, true], [49, true], [97, true], [97, true], [97, true]], 'every angle painted once, in order');
+    assert.deepEqual(r.views, [[49, true], [49, true], [97, true], [49, true], [97, true], [97, true]], 'every angle painted once, in order');
     assert.ok(Math.abs(r.turned - Math.PI) < 0.2, `turned ${r.turned.toFixed(2)}`);
     assert.ok(r.front > 0.95, 'passes nose-on or tail-on');
     assert.ok(r.most < 0.25, `${r.most.toFixed(2)} rad in one frame`);
@@ -350,6 +350,70 @@ for (const f of FORMATS) {
         await context.close();
     });
 }
+
+// a loose fox standing still, with time in our own hands and every sound written down instead of played
+const looseFox = `
+    noLoop(); growFrame = GROW_FRAMES; growStep(1); while (!(fox.solid && fox.solid.ready)) stepSolid(50); startAlive();
+    const A = alive, heard = [], dt = 1 / 60, tick = () => { clock += dt; updateAlive(A, dt); };
+    cry = (a, name, wait) => heard.push([clock + (wait || 0), name]);
+    while (A.mode !== 'idle') tick(); redraw(); A.idleFor = 1e9; for (let i = 0; i < 60; i++) tick();
+    const stay = () => { act(A, 'stand'); A.idleFor = 1e9; };
+`;
+
+test('every paw that comes down is heard at that moment, and nothing else sounds like a paw', async () => {
+    const { page, context, errors } = await open('/?seed=4242');
+    const r = await page.evaluate(`(() => { ${looseFox}
+        const out = {}, ids = ['foreNear', 'foreFar', 'hindNear', 'hindFar'];
+        const height = (id, i) => { const q = mApply(A.R.rig.mLegs[id][2], RX, RY + LEGS[id.slice(0, 4)].len[2] * A.R.K); return ((i % 2 ? -11 : 5) * Math.cos(foldYaw(A.yaw)[0]) ** 2 - q[1]) / A.R.K; };
+        const jobs = { walk: () => goTo(A, A.X + (A.X > VW / 2 ? -400 : 400), A.Y, false, 'walk'), trot: () => goTo(A, A.X + (A.X > VW / 2 ? -400 : 400), A.Y, false, 'trot'), bound: () => goTo(A, A.X + (A.X > VW / 2 ? -500 : 500), A.Y, false, 'bound'), turn: () => turn(A, A.yaw + Math.PI, () => { A.dir = -A.dir; setMode(A, 'idle'); A.act = 'stand'; A.idleFor = 1e9; }) };
+        for (const name in jobs) {
+            A.plan = Array.from({ length: 9 }, () => stay); heard.length = 0; const touch = [], up = [0, 0, 0, 0]; jobs[name]();
+            for (let i = 0; i < 300; i++) { tick(); ids.map(height).forEach((h, k) => { if (h > 0.034) up[k] = 1; else if (up[k] && h < 0.012) { up[k] = 0; touch.push(clock); } }); }
+            const paws = heard.filter(h => ['step', 'trot', 'gallop', 'land'].includes(h[1])).map(h => h[0]), far = (a, b) => Math.max(...a.map(t => Math.min(...b.map(u => Math.abs(t - u)))));
+            out[name] = { touches: touch.length, sounds: paws.length, unheard: far(touch, paws), loose: far(paws, touch) };
+        }
+        return out; })()`);
+    for (const [name, v] of Object.entries(r)) {
+        assert.ok(v.touches >= 4 && v.sounds >= 4, `${name}: ${JSON.stringify(v)}`);
+        assert.ok(v.unheard < 0.051, `${name}: a paw came down ${v.unheard.toFixed(3)} s from its sound`);
+        assert.ok(v.loose < 0.09, `${name}: a paw sound ${v.loose.toFixed(3)} s from any paw`);
+    }
+    assert.deepEqual(realErrors(errors), []);
+    await context.close();
+});
+
+test('one hunt in three ends with a catch, which it throws up and eats', async () => {
+    const { page, context, errors } = await open('/?seed=4242');
+    const r = await page.evaluate(`(() => { ${looseFox}
+        let caught = 0; const N = 4000; for (let i = 0; i < N; i++) { A.reach = 1.6; A.prey = A.dir; startPounce(A); caught += A.R.caught; }
+        const run = hit => { A.mode = 'idle'; A.reach = 1.6; A.prey = A.dir; startPounce(A); A.R.caught = hit; const seen = { carried: 0, acts: new Set() }; for (let i = 0; i < 900 && !(seen.acts.size && A.act !== 'feast' && A.mode === 'idle'); i++) { tick(); if (carries(A)) { seen.carried += dt; if (i % 6 === 0) redraw(); } if (A.mode === 'idle' && A.act) seen.acts.add(A.act); } return { carried: seen.carried, feast: seen.acts.has('feast') }; };
+        return { rate: caught / N, hit: run(true), miss: run(false), random: NAMES.includes('feast') }; })()`);
+    assert.ok(Math.abs(r.rate - 1 / 3) < 0.04, `caught ${r.rate}`);
+    assert.ok(r.hit.feast && r.hit.carried > 2, JSON.stringify(r.hit));
+    assert.ok(!r.miss.feast && r.miss.carried === 0, JSON.stringify(r.miss));
+    assert.equal(r.random, false);
+    assert.deepEqual(realErrors(errors), []);
+    await context.close();
+});
+
+test('an open mouth is one jaw that hangs from the snout, and the tail bends in depth', async () => {
+    const { page, context, errors } = await open('/?seed=4242');
+    const r = await page.evaluate(`(() => { ${looseFox}
+        // number of separate pieces the head is drawn in, side-on and turned, with the mouth wide open
+        const cv = document.createElement('canvas'); cv.width = cv.height = 500; const x = cv.getContext('2d', { willReadFrequently: true });
+        const pieces = yaw => { A.yaw = yaw; A.hy = 0; A.pose.jaw = 0.85; A.wHead = A.wBody = 1; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 500, 500); x.translate(330, 420); x.scale(0.45, 0.45); drawFoxInRound(A.R, x, A, 0);
+            const d = x.getImageData(0, 0, 500, 500).data, seen = new Uint8Array(250000); let n = 0;
+            for (let i = 0; i < 250000; i++) { if (seen[i] || d[i * 4 + 3] < 128) continue; let size = 0; const todo = [i]; seen[i] = 1; while (todo.length) { const p = todo.pop(); size++; for (const q of [p - 1, p + 1, p - 500, p + 500]) if (q >= 0 && q < 250000 && !seen[q] && d[q * 4 + 3] >= 128) { seen[q] = 1; todo.push(q); } } if (size > 25) n++; }
+            return n; };
+        const heads = [0, 0.2, 0.4, 0.9, 1.5, -0.4].map(pieces); A.yaw = profile(A.dir);
+        const curl = {}; for (const name of ['sit', 'nap', 'stand']) { setMode(A, 'idle'); A.act = name; A.idleFor = 1e9; A.q = [0.2, 0.2, 0.2, 0.2]; let lo = 9, hi = -9; for (let i = 0; i < 420; i++) { tick(); if (i > 150) { lo = Math.min(lo, A.curl); hi = Math.max(hi, A.curl); } } curl[name] = [lo, hi]; }
+        return { heads, curl, near: -foldYaw(A.yaw)[1] }; })()`);
+    assert.deepEqual(r.heads, [1, 1, 1, 1, 1, 1], 'nothing hangs loose');
+    for (const name of ['sit', 'nap']) assert.ok(Math.min(...r.curl[name].map(v => v * r.near)) > 1.2, `${name}: ${r.curl[name]}`);
+    assert.ok(r.curl.stand[0] < -0.4 && r.curl.stand[1] > 0.4, `stand: ${r.curl.stand}`);
+    assert.deepEqual(realErrors(errors), []);
+    await context.close();
+});
 
 test('no WCAG A/AA problems (axe)', async () => {
     const { page, context } = await open();

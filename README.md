@@ -33,6 +33,14 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
 
+## What's new in v8 (23 Dec 2026): a real jaw, a living tail and a catch
+
+- **A real lower jaw:** sneezing, yawning, calling and snapping now swing a jaw open from the corner of the mouth, with the tongue behind it. Before, the open mouth hung under a closed snout.
+- **Better from every side:** the two halves of the body stay joined when the fox sits, stretches or digs, the ears no longer show double, the nose stays visible from behind and the light collars on its back are gone.
+- **A tail in depth:** it wags toward and away from you, swings against the stride, laps round a sitting fox and covers a sleeping one.
+- **Paw sounds on the paw:** every step is heard in the frame in which that paw reaches the snow, hind paws included.
+- **A catch:** one hunt in three succeeds. The fox comes up with the vole, throws it in the air and eats it.
+
 ## What's new in v7 (23 Dec 2026): smoother turning
 
 - **Four times as many angles:** the loose fox is now painted from 49 sides for the body and 97 for the head and ears (v6 had 13 and 25), so it turns and looks round more evenly.
@@ -79,7 +87,7 @@ python -m http.server --directory site
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-32 tests in `tests/` (18 smoke tests, an axe accessibility scan and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
+35 tests in `tests/` (21 smoke tests, an axe accessibility scan and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
 
 ```bash
 node --test tests/                                                  # serves ./site itself

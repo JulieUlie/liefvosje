@@ -2,7 +2,7 @@
 
 Generative artwork: one red fox shown three times in one full-window snow scene (pouncing, walking, asleep), fur grown strand by strand from a flow field, controls floating on top. **Alive** frees the middle fox. Seeded (`?seed=N`).
 
-**Current version: v7** (23 Dec 2026, four times as many painted angles; live since 23 Dec 2026). Bump this line and add a README "What's new" section on each release.
+**Current version: v8** (jaw, 3D tail, paw sounds, catch; live since 23 Dec 2026). Bump this line and add a README "What's new" section on each release.
 
 Live: https://liefvosje.julietous.workers.dev
 
@@ -11,7 +11,7 @@ Live: https://liefvosje.julietous.workers.dev
 ```
 site/index.html          The whole app: page, CSS, controls, sketch and sounds (one file, ~203 KB)
 site/favicon.svg
-tests/smoke.test.mjs     18 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
+tests/smoke.test.mjs     22 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
 wrangler.jsonc           Cloudflare Workers static assets, publishes ./site only
 README.md                Public README (also pushed to GitHub); has a changelog per version
 liefvosje-philosophy.md  Artistic intent; read before changing the look or motion
@@ -40,6 +40,8 @@ npx wrangler deploy                              # deploy (only when asked)
 - Poses: `buildFox(pose)` draws the seed's traits first (order must not change, or existing foxes change), then `buildAwake()` handles walking/pouncing: a side-view body in a rest frame (`K` = shoulder-to-hip), one fur layer per segment, posed each frame by `solveWalk()` / `solvePounce()` → `applyPose()` → `solveLeg()` (IK). Leap choreography = `POUNCE` times + `POUNCE_KEYS`; gait = `WALK`.
 - Alive: `startAlive()` takes stills (others, cut-out, hollow) and reuses the walking fox's skeleton around the ground point below its body. `updateAlive()` is the state machine (peel, hop, idle, walk, pounce, settle), `hunt(x, y)` answers clicks, `endAlive()` must restore `R.ground` / `R.at0`. `Math.random()` is fine for behaviour, not for looks.
 - Fox in the round (v6): `growSolid` grows one 3D coat with its own generator and `stepSolid(ms)` paints it from many sides a few ms per frame (`VIEWS`: a coarse set first, then `F.solid.ready`; the angles in between follow until `F.solid.full`); `drawFoxInRound()` hangs legs and tail between projected joints. Yaw 0 = profile left, +90° = toward the viewer; `foldYaw()` mirrors the rest.
+- The lower jaw is its own set of sides (`frames.jaw`, `drawJaw()`); `fitAt()` says how far along the body a spot in a flat side lies, which keeps pitched halves joined. The tail bends in depth through `A.tailYaw` + `A.curl` (`tailWants()`), its pieces have a rounded end (`roundTail()`).
+- Paw sounds only come from `footfalls()`, which watches the solved paws; never add a paw sound by hand. `CATCH` = chance that a hunt succeeds, followed by the `feast` act (weight 0: never picked at random).
 - Behaviour: `ACTS` (what it does standing still), `GAITS`, `think()` picks the next thing, `actEffects()` has the moments inside an act (snow, breath, sounds). `wild` acts are left out under `REDUCED`.
 - Glitter: `shedGlitter()` / `drawShine()` during `PEEL` and on the way back. Sounds: `SOUNDS` + `LEVEL` (loudness per sound, measured) + `cry(A, name, wait)`; audio only starts from the Alive click, `setSound()` remembers the choice in localStorage.
 - Layers are prerendered to offscreen canvases and drawn with `blit()`; in the still picture `draw()` only animates breath, blinks, ear twitch, snow, vapour.

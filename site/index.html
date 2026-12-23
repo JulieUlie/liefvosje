@@ -1329,6 +1329,7 @@
             const u = clamp((x - root[0]) / TL, 0, 1);
             return (Math.hypot(x - root[0] - u * TL, y - root[1]) - tailR(u)) * 0.96;
         };
+        F.tailR = u => tailR(u);
         const tailPart = i => {
             const part = {
                 name: 'tail' + i, density: 1.25, width: 2.5 * fur + 0.2, nz: 3.3,
@@ -1762,16 +1763,7 @@
     }
 
     // a vole hears it coming: it looks out before the leap and surfaces, unharmed, a little further on
-    function drawVole(F, ctx) {
-        const t = F.t, K = F.K, P = POUNCE, pal = F.pal;
-        const first = smooth(0.7, 1.0, t) * (1 - smooth(P.entry - 0.42, P.entry - 0.28, t));
-        const again = smooth(P.entry + 0.75, P.entry + 0.95, t) * (1 - smooth(P.land + 0.1, P.land + 0.3, t));
-        const up = Math.max(first, again);
-        if (up < 0.01) return;
-        const x = again > first ? F.preyX - 0.86 * K : F.preyX - 0.02 * K, y = F.ground + 2, k = K / 236;
-        ctx.save();
-        ctx.beginPath(); ctx.rect(x - 60, y - 80, 120, 80); ctx.clip();
-        ctx.translate(x + Math.sin(clock * 9) * 0.5, y + (1 - up) * 40 * k - 2); ctx.scale(k, k);
+    function voleBody(ctx, pal) {
         const fur = [122, 96, 80];
         ctx.fillStyle = rgba(mul(fur, 0.82), 1);
         ctx.beginPath(); ctx.arc(-7, -25, 6.5, 0, TAU); ctx.arc(10, -25, 6.5, 0, TAU); ctx.fill();
@@ -1784,6 +1776,18 @@
         ctx.beginPath(); ctx.arc(-3.5, -15, 2.3, 0, TAU); ctx.arc(8, -15, 2.3, 0, TAU); ctx.ellipse(2.2, -9.5, 2.2, 1.6, 0, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.beginPath(); ctx.arc(-4.1, -15.8, 0.8, 0, TAU); ctx.arc(7.4, -15.8, 0.8, 0, TAU); ctx.fill();
+    }
+    function drawVole(F, ctx) {
+        const t = F.t, K = F.K, P = POUNCE, pal = F.pal;
+        const first = smooth(0.7, 1.0, t) * (1 - smooth(P.entry - 0.42, P.entry - 0.28, t));
+        const again = F.caught ? 0 : smooth(P.entry + 0.75, P.entry + 0.95, t) * (1 - smooth(P.land + 0.1, P.land + 0.3, t));
+        const up = Math.max(first, again);
+        if (up < 0.01) return;
+        const x = again > first ? F.preyX - 0.86 * K : F.preyX - 0.02 * K, y = F.ground + 2, k = K / 236;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x - 60, y - 80, 120, 80); ctx.clip();
+        ctx.translate(x + Math.sin(clock * 9) * 0.5, y + (1 - up) * 40 * k - 2); ctx.scale(k, k);
+        voleBody(ctx, pal);
         ctx.restore();
         ctx.fillStyle = rgba(mix(pal.sky, pal.snowLight, 0.9), up);
         ctx.beginPath(); ctx.ellipse(x + 1, y + 2, 24 * k, 5 * k, 0, 0, TAU); ctx.fill();
@@ -2004,7 +2008,10 @@
     // ═══════════════════════════════════════════════════════════════════════
 
     const TILT = 0.2;       // TILT: how much lower on screen something nearer stands
-    const VIEWS = { body: [13, 49], head: [25, 97] };      // sides painted at first and in the end: 3.75 and 1.9 degrees apart
+    const VIEWS = { body: [13, 49], head: [25, 97], jaw: [13, 49] };      // sides painted at first and in the end: 3.75 and 1.9 degrees apart
+    const HINGE = [-0.47, 0.3], EAR_AT = { earNear: 0.1, earFar: -0.2 };      // where the jaw turns; how far apart the ears stand in profile
+    const lipAt = u => u < -0.98 ? lerp(0.292, 0.335, (u + 1.13) / 0.15) : u < -0.78 ? lerp(0.335, 0.352, (u + 0.98) / 0.2) : lerp(0.352, 0.3, (u + 0.78) / 0.3);
+    const ruffAt = (u, v) => smooth(0.12, 0.42, u) * smooth(-0.4, -0.1, v);      // where the head runs over into the neck
     let solidJob = null;
 
     function mulberry(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -2043,19 +2050,19 @@
             coat: (u, v, z) => profileCoat(pal, u, v, 1 - smooth(0.08, 0.2, Math.abs(z))),
             ao: (u, v, z, n) => (1 + 0.42 * smooth(0, 0.8, n[1])) * (1 - 0.08 * smooth(0.3, 0.7, v)),
             dir: (u, v, z) => { const w = smooth(-0.1, 0.35, u) * smooth(-0.15, 0.2, v); return [lerp(u + 1.25, 0.6, w), lerp(v - 0.24, 0.62, w), lerp(z, Math.sign(z) * 0.35, w)]; },
-            len: (u, v) => (6 + 13 * smooth(-0.15, 0.4, u) * smooth(-0.2, 0.2, v) + 5 * smooth(-0.35, 0.2, u)) * fur, lift: 0.14, soft: 0.45, ears: true
+            len: (u, v) => (6 + 13 * smooth(-0.15, 0.4, u) * smooth(-0.2, 0.2, v) + 5 * smooth(-0.35, 0.2, u) + 15 * ruffAt(u, v) * (1 - smooth(0.2, 0.4, v))) * fur, lift: 0.14, soft: 0.45, ears: true
         };
 
         const todo = [];
         for (const [name, spec] of [['rear', torso(rear, 1)], ['front', torso(front, -1)], ['head', headSpec]]) {
-            let hairs = []; const groups = { [name]: hairs }, { sdf, box: b } = spec, N = Math.round(spec.n * dens), shell = 0.05, e = 0.01;
-            const add = (u, v, z, n, d, c, ao, len, w, thin) => {
+            let hairs = []; const groups = { [name]: hairs }, jaw = spec.ears && (groups.jaw = []), { sdf, box: b } = spec, N = Math.round(spec.n * dens), shell = 0.05, e = 0.01;
+            const add = (u, v, z, n, d, c, ao, len, w, thin, hem = 1) => {
                 const roll = rnd(), pass = roll < 0.3 ? 0 : roll < 0.9 ? 1 : 2;
                 const j = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], a = 0.55 * fl * spec.soft;
                 const wav = (noise(u * spec.unit * 0.02 + 40, v * spec.unit * 0.02 + 40, z * spec.unit * 0.02 + 40) - 0.5) * 1.6 * fl * spec.soft;
                 let t = [d[0] + j[0] * a + n[1] * wav, d[1] + j[1] * a - n[0] * wav, d[2] + j[2] * a];
                 const k = t[0] * n[0] + t[1] * n[1] + t[2] * n[2]; t = norm3(t[0] - k * n[0], t[1] - k * n[1], t[2] - k * n[2]);
-                hairs.push({ p: [(u + spec.ox) * spec.unit, (v + spec.oy) * spec.unit, z * spec.unit], n, t, c: mul(c, 1 + (rnd() - 0.5) * 0.14), b: c, ao, pass, thin, l: len * params.furLength * (pass === 0 ? 1.1 : pass === 2 ? 0.85 : 1) * (0.75 + 0.45 * rnd()), w: w * (pass === 0 ? 1.6 : pass === 2 ? 0.7 : 1) * (0.75 + 0.5 * rnd()), a: 0.82 + 0.18 * rnd() });
+                (jaw && !thin && u < HINGE[0] && v > lipAt(u) ? jaw : hairs).push({ p: [(u + spec.ox) * spec.unit, (v + spec.oy) * spec.unit, z * spec.unit], n, t, hem, ruff: jaw && !thin ? ruffAt(u, v) : 0, c: mul(c, 1 + (rnd() - 0.5) * 0.14), b: c, ao, pass, thin, l: len * params.furLength * (pass === 0 ? 1.1 : pass === 2 ? 0.85 : 1) * (0.75 + 0.45 * rnd()), w: w * (pass === 0 ? 1.6 : pass === 2 ? 0.7 : 1) * (0.75 + 0.5 * rnd()), a: (0.82 + 0.18 * rnd()) * hem });
             };
             for (let i = 0; i < N; i++) {
                 if (i % 400 === 399) yield;
@@ -2071,21 +2078,23 @@
             if (spec.ears) for (const s of [-1, 1]) {
                 hairs = groups[s < 0 ? 'earFar' : 'earNear'] = [];       // painted apart, so each can keep its own outline between two views
                 // an ear is a cupped sheet: dark-tipped fur behind, a dark hollow with cream tufts in front
-                const A = [-0.16, -0.4, 0.12], B = [0.24, -0.26, 0.5], C = [0.14, -0.32 - 0.86 * E.earSize, 0.4 + E.earSpread], face = norm3(-0.86, -0.1, 0.5);
+                const A = [-0.17, -0.35, 0.12], B = [0.27, -0.2, 0.5], C = [0.14, -0.32 - 0.86 * E.earSize, 0.4 + E.earSpread], face = norm3(-0.86, -0.1, 0.5);
                 for (let i = 0; i < 2600 * dens; i++) {
                     let g = rnd(), h = rnd(); if (g + h > 1) { g = 1 - g; h = 1 - h; }
-                    const inner = i % 2 === 0, edge = Math.min(g, h, 1 - g - h), cup = 1.7 * edge, at = k => A[k] + (B[k] - A[k]) * g + (C[k] - A[k]) * h - face[k] * cup * 0.4 + (inner ? 0.012 : -0.012) * face[k];
-                    const hollow = inner && edge > 0.07;
-                    if (hollow && rnd() > 0.5) { const c = rnd() < 0.24 * (1 - h) ? mix(pal.cream, pal.creamShade, 0.25) : mix(pal.innerEar, pal.deep, 0.25 * (1 - h)); add(at(0), at(1), at(2) * s, [face[0], face[1], face[2] * s], [C[0] - A[0], C[1] - A[1], 0.1 * s], c, 0.95, 13 * fur, head.width, 1); }
-                    else { const c = hollow ? mix(pal.innerEar, pal.deep, 0.25 * (1 - h)) : mix(pal.coat, pal.dark, inner ? 0.75 * smooth(0.5, 0.9, h) : smooth(0.3, 0.62, h)), q = inner ? 1 : -1; add(at(0), at(1), at(2) * s, [face[0] * q, face[1] * q, face[2] * s * q], [C[0] - A[0], C[1] - A[1], 0.1 * s], c, 1, 8 * fur, head.width, 1); }
+                    const inner = i % 2 === 0, edge = Math.min(g, h, 1 - g - h), cup = 1.7 * edge, at = k => A[k] + (B[k] - A[k]) * g + (C[k] - A[k]) * h - face[k] * cup * 0.15 + (inner ? 0.012 : -0.012) * face[k];
+                    const hollow = inner && h > 0.1 && edge > 0.06 && g < 0.72 * (1 - h);
+                    const root = 0.65 * (1 - smooth(0, 0.35, h)), sit = (q, z) => { const m = norm3(at(0), at(1), at(2) * 0.8); return norm3(lerp(face[0] * q, m[0], root), lerp(face[1] * q, m[1], root), lerp(face[2] * q, m[2], root) * z); };      // at its foot the ear is lit like the skull
+                    if (hollow && rnd() > 0.5) { const tuft = rnd() < 0.6 * (1 - h), c = tuft ? mix(pal.cream, pal.creamShade, 0.1) : mix(pal.innerEar, pal.deep, 0.25 * (1 - h)); add(at(0), at(1), at(2) * s, [face[0], face[1], face[2] * s], [C[0] - A[0], C[1] - A[1], 0.1 * s], c, tuft ? 1.3 : 0.95, (tuft ? 19 : 13) * fur, head.width, 2); }
+                    else { const c = hollow ? mix(pal.innerEar, pal.deep, 0.25 * (1 - h)) : mix(pal.coat, pal.dark, inner ? 0.75 * smooth(0.5, 0.9, h) : smooth(0.3, 0.62, h)), q = inner ? 1 : -1; add(at(0), at(1), at(2) * s, sit(q, s), [C[0] - A[0], C[1] - A[1], 0.1 * s], c, 1, 9 * fur, head.width, hollow ? 2 : 1, smooth(0, 0.14, h)); }
                 }
             }
             yield;
-            for (const g in groups) { S.frames[g] = []; todo.push([g, groups[g], VIEWS[spec.ears ? 'head' : 'body'], !!spec.ears]); }
+            for (const g in groups) { S.frames[g] = []; todo.push([g, groups[g], VIEWS[g === 'jaw' ? g : spec.ears ? 'head' : 'body'], !!spec.ears]); }
         }
         const paint = function* (g, hairs, u, fine) {
             const yaw = (u - 0.5) * Math.PI, L = solidLayer(F, hairs, yaw), list = S.frames[g]; L.fine = fine; L.yaw = yaw;
             yield* paintSide(F, L, hairs, yaw);
+            closeHoles(L);
             let at = list.length; while (at > 0 && list[at - 1].yaw > yaw) at--;
             list.splice(at, 0, L);                       // it joins the others only once it is finished
         };
@@ -2110,6 +2119,9 @@
         const ctx = cv.getContext('2d');
         ctx.setTransform(RES, 0, 0, RES, -x0 * RES, -y0 * RES); ctx.lineJoin = 'round';
         const L = { cv, ctx, x: x0, y: y0, ops: [], done: 0 };
+        // how far forward a spot at x lies, on average: enough to swing the jaw open in a flat picture
+        let n = 0, sx = 0, su = 0, xx = 0, xu = 0; for (const { p } of hairs) { const x = p[0] * c + p[2] * s; n++; sx += x; su += p[0]; xx += x * x; xu += x * p[0]; }
+        const b = (n * xu - sx * su) / (n * xx - sx * sx || 1); L.fit = [(su - b * sx) / n, b];
         F.sides.push(L);
         return L;
     }
@@ -2120,7 +2132,7 @@
         const l = norm3(F.L[0] * c, F.L[1], F.L[2]), l2 = norm2(l[0], l[1]);
         for (const h of hairs) {
             const nd = -h.n[0] * s + h.n[2] * c;
-            if (nd < (h.thin ? -0.16 : -0.1)) continue;          // an ear seen edge-on still has its fur
+            if (nd < (h.thin === 1 ? -0.16 : h.thin ? 0.02 : -0.1)) continue;          // an ear seen edge-on still has its fur
             const [px, py, pz] = h.p, depth = -px * s + pz * c;
             seen.push({ h, nd, depth, bin: Math.floor(depth / (0.045 * F.K)), x: px * c + pz * s, y: py, nx: h.n[0] * c + h.n[2] * s });
         }
@@ -2128,13 +2140,13 @@
         seen.sort((a, b) => a.bin - b.bin || a.h.pass - b.h.pass);
         const tone = (v, col, dim) => { const n = [v.nx, v.h.n[1], v.nd], df = Math.max(0, n[0] * l[0] + n[1] * l[1] + n[2] * l[2]); return [mul(shade(F, col, n, df, v.h.ao), dim), df]; };
         yield;
-        const dot = (L.fine ? 0.013 : 0.021) * F.K;
+        const dot = (L.fine ? 0.013 : 0.021) * F.K, glow = L.fine ? 1 : 1 - 0.85 * s * s, wisp = L.fine ? 0.3 : 0.48;
         let k = 0;
         for (let i = 0; i < seen.length;) {
             let j = i; while (j < seen.length && seen[j].bin === seen[i].bin) j++;
             for (let m = i; m < j; m++) {                    // skin
                 const v = seen[m], h = v.h;
-                if (v.nd < 0.12) continue;
+                if (v.nd < 0.12 || h.hem < 0.6) continue;
                 const r = h.thin ? dot * 0.7 : dot * Math.min(1, 0.45 + v.nd);
                 ctx.fillStyle = rgba(tone(v, h.b, 0.8)[0], 1);
                 ctx.fillRect(v.x - r - v.nx * r, v.y - r - h.n[1] * r, 2 * r, 2 * r);
@@ -2145,17 +2157,29 @@
                 if (h.pass === 2 && df < 0.45) continue;
                 if (h.pass === 0 && v.nd < 0.3 && !h.thin) continue;
                 const edge = 1 - smooth(0.05, 0.5, v.nd), nl = Math.hypot(v.nx, h.n[1]) || 1, facing = Math.max(0, (v.nx * l2[0] + h.n[1] * l2[1]) / nl);
-                let col = mix(col0, F.pal.rim, 0.5 * edge * facing * facing);
+                let col = mix(col0, F.pal.rim, 0.5 * glow * (1 - h.ruff) * edge * facing * facing);
                 col = h.pass === 0 ? mul(col, 0.74) : h.pass === 2 ? mix(col, F.pal.rim, 0.3) : col;
-                const out = 0.16 + 0.3 * edge * params.fluffiness, tx = h.t[0] * c + h.t[2] * s + v.nx * out, ty = h.t[1] + h.n[1] * out;
+                const out = 0.16 + wisp * edge * params.fluffiness, tx = h.t[0] * c + h.t[2] * s + v.nx * out, ty = h.t[1] + h.n[1] * out;
                 const len = h.l * Math.max(0.35, Math.min(1, Math.hypot(tx, ty))), a = norm2(tx, ty), w = h.w * 0.5, bx = v.x + a[0] * len * 0.55, by = v.y + a[1] * len * 0.55 - 0.05 * len;
-                ctx.fillStyle = rgba(col, h.pass === 0 ? 0.95 : h.a);
+                ctx.fillStyle = rgba(col, h.pass === 0 ? 0.95 * h.hem : h.a);
                 ctx.beginPath(); ctx.moveTo(v.x - a[1] * w, v.y + a[0] * w); ctx.quadraticCurveTo(bx - a[1] * w * 0.8, by + a[0] * w * 0.8, v.x + a[0] * len, v.y + a[1] * len + 0.06 * len);
                 ctx.quadraticCurveTo(bx + a[1] * w * 0.8, by - a[0] * w * 0.8, v.x + a[1] * w, v.y - a[0] * w); ctx.fill();
                 if (++k % 150 === 0) yield;
             }
             i = j;
         }
+    }
+
+    // pinpricks between the strands are filled with the colour around them; the outline stays as it is
+    let spare = null;
+    function closeHoles(L) {
+        const { cv } = L, w = cv.width, h = cv.height, n = 3, ring = [[n, 0], [-n, 0], [0, n], [0, -n], [2, 2], [-2, 2], [2, -2], [-2, -2]];
+        const t = spare || (spare = [0, 1].map(() => document.createElement('canvas').getContext('2d')));
+        for (const x of t) { x.canvas.width = w; x.canvas.height = h; }
+        for (const [x, y] of ring) t[0].drawImage(cv, x, y);
+        t[1].drawImage(t[0].canvas, 0, 0); t[1].globalCompositeOperation = 'destination-in';
+        for (const [x, y] of ring) t[1].drawImage(t[0].canvas, x, y);
+        const c = L.ctx; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.drawImage(t[1].canvas, 0, 0); c.restore();
     }
 
     // grown a few milliseconds at a time, so the snow keeps falling smoothly meanwhile
@@ -2171,6 +2195,11 @@
     function foldYaw(yaw) {
         yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
         return Math.abs(yaw) <= Math.PI / 2 ? [yaw, 1] : [(yaw > 0 ? Math.PI : -Math.PI) - yaw, -1];
+    }
+    // u ≈ α + βx: how far along the body something at x lies, seen from this side
+    function fitAt(frames, yaw) {
+        const t = clamp((yaw / Math.PI + 0.5) * (frames.length - 1), 0, frames.length - 1), i = Math.min(frames.length - 2, Math.floor(t)), A = frames[i].fit, B = frames[i + 1].fit;
+        return [lerp(A[0], B[0], t - i), lerp(A[1], B[1], t - i)];
     }
     function drawSide(ctx, frames, yaw) {
         let i = 0, j = frames.length - 1; while (j - i > 1) { const m = (i + j) >> 1; if (frames[m].yaw <= yaw) i = m; else j = m; }
@@ -2356,10 +2385,10 @@
     const LEVEL = { peel: 5.6, chime: 2.3, burst: 3.9, homeward: 2.6, step: 10, trot: 10, gallop: 7.5, hop: 5.2, land: 3.1, dive: 2.4, rustle: 13, dig: 8.2, flutter: 7.2, scratch: 8.6, lick: 7.5, clop: 9.5, yip: 7.2, yipyip: 3.9, awoo: 3.3, chirp: 6.2, mrrp: 5, squeak: 7.2, giggle: 7.7, yawn: 2.8, sigh: 4.1, snore: 3.8, sniff: 9.2, gasp: 10, choo: 7, pant: 15, dizzy: 3.1, vole: 6.6 };
 
     // A: the fox that makes the sound; wait: seconds from now
-    function cry(A, name, wait) {
+    function cry(A, name, wait, loud) {
         if (!audio || !soundOn || audio.ctx.state === 'suspended' || audio.live > 22 || !SOUNDS[name]) return;
         const { ctx } = audio, to = ctx.createGain(), near = clamp(A.k / A.home.k, 0.4, 1.2);
-        to.gain.value = (0.35 + 0.65 * near) * (LEVEL[name] || 1);
+        to.gain.value = (loud || 1) * (0.35 + 0.65 * near) * (LEVEL[name] || 1);
         if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp((A.X / VW - 0.5) * 1.3, -0.7, 0.7); to.connect(p); p.connect(audio.out); to.end = p; } else to.connect(audio.out);
         const S = { audio, to, voice: A.voice, last: 0 }, t = ctx.currentTime + 0.01 + (wait || 0);
         SOUNDS[name](S, t);
@@ -2472,32 +2501,40 @@
             else if (Math.abs(s) < 0.03) one(id);
             else { one(OTHER[id]); ctx.globalAlpha = base * (1 - smooth(0.1, 0.95, Math.abs(s)) * 0.85); one(id); ctx.globalAlpha = base; }
         };
-        const tail = () => {
-            const J = [];
-            for (let i = 0; i <= TAIL_SEGS; i++) {
-                const m = R.mTail[Math.min(i, TAIL_SEGS - 1)], q = mApply(m, F.tailRoot[0] + i / TAIL_SEGS * F.tailLen, F.tailRoot[1]);
-                if (i === 0) { J.push([q[0], q[1], 0]); continue; }
-                const o = J[i - 1], pm = mApply(R.mTail[i - 1], F.tailRoot[0] + (i - 1) / TAIL_SEGS * F.tailLen, F.tailRoot[1]), a = flip * A.tailYaw * (0.5 + 0.35 * i), l = q[0] - pm[0];
-                J.push([o[0] + l * Math.cos(a), q[1], o[2] - l * Math.sin(a)]);
+        // The brush bends in depth as well: every piece has its own heading, seen from above. What comes toward you is
+        // drawn over the body, larger and shorter; what goes away from you behind it.
+        const tufts = F.tufts || (F.tufts = roundTail(F)), brush = (() => {
+            const J = [], H = [], n = TAIL_SEGS, len = F.tailLen / n, at = i => mApply(R.mTail[Math.min(i, n - 1)], F.tailRoot[0] + i / n * F.tailLen, F.tailRoot[1]);
+            for (let i = 0; i <= n; i++) {
+                const q = at(i); if (i === 0) { J.push([q[0], q[1], 0]); continue; }
+                const o = J[i - 1], pm = mApply(R.mTail[i - 1], F.tailRoot[0] + (i - 1) / n * F.tailLen, F.tailRoot[1]), a = flip * (A.tailYaw * (0.5 + 0.35 * i) + (A.curl || 0) * Math.pow((i - 0.6) / (n - 0.6), 0.9)), l = q[0] - pm[0];
+                H.push(a); J.push([o[0] + l * Math.cos(a), q[1], o[2] - l * Math.sin(a)]);
             }
-            const len = F.tailLen / TAIL_SEGS;
-            const order = [3, 2, 1, 0]; if (s < -0.25) order.reverse();
-            for (const i of order) {
-                const a = proj(...J[i]), b = proj(...J[i + 1]), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-3, ux = dx / d, uy = dy / d, q = Math.max(0.5, d / len), x0 = F.tailRoot[0] + i / TAIL_SEGS * F.tailLen, y0 = F.tailRoot[1];
-                const up = ux < 0 && Math.abs(yaw) > 0.3 ? -1 : 1;   // keep the lit side of the brush on top
-                const m = [ux * q, uy * q, -uy * up, ux * up]; node(ctx, R.tail[i], [...m, a[0] - m[0] * x0 - m[2] * y0, a[1] - m[1] * x0 - m[3] * y0]);
-            }
-        };
+            const near = J.map(q => (q[2] * c - (q[0] - J[0][0]) * s) / K), P = J.map(q => proj(...q));      // how much closer than its root
+            const up = A.tailUp || (A.tailUp = Array(n).fill(1)), tip = near[n];
+            if (Math.abs(tip) > 0.12) A.tailNear = tip > 0;
+            const pieces = [...Array(n).keys()]; if (!A.tailNear) pieces.reverse();
+            const draw = front => {
+                for (const i of pieces) {
+                    const mid = (near[i] + near[i + 1]) / 2; if ((s < -0.25 || mid > 0.13) !== front) continue;
+                    const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-3, ux = dx / d, uy = dy / d, x0 = F.tailRoot[0] + i / n * F.tailLen, y0 = F.tailRoot[1];
+                    const way = Math.cos(H[i] + yaw); if (Math.abs(way) > 0.12) up[i] = way < 0 ? -1 : 1;       // the lit side of the brush stays on top
+                    const big = clamp(1 + 0.3 * mid, 0.8, 1.3), q = Math.max(0.5, d / len * lerp(1, big, 0.5)), w = up[i] * big;
+                    const m = [ux * q, uy * q, -uy * w, ux * w]; node(ctx, tufts[i], [...m, a[0] - m[0] * x0 - m[2] * y0, a[1] - m[1] * x0 - m[3] * y0]);
+                }
+            };
+            return draw;
+        })();
         const half = (name, m) => {
             const flat = R[name], tw = (name === 'front' ? 1 : -1) * p.twist, y2 = clamp(yaw + tw * flip, -Math.PI / 2, Math.PI / 2), w = Math.max(w3, S && S.ready ? smooth(0.03, 0.12, Math.abs(tw)) : 0);
             if (w < 1) { node(ctx, flat, m); ctx.save(); ctx.transform(...m); drawSettled(ctx, F, name === 'front' ? 1 : 2); ctx.restore(); }
             if (w > 0) {
                 const o = mApply(m, RX, RY), at = proj(o[0], o[1], 0), a = Math.atan2(m[1], m[0]);
-                const lift = -Math.sin(a) * s * (name === 'front' ? 0.4 : -0.4) * K;       // seen end-on, a raised chest is simply higher
-                ctx.save(); ctx.globalAlpha = base * w; ctx.translate(at[0], at[1] + lift); ctx.rotate(a * c);
-                // the sides are painted level; nearer parts stand a little lower
-                const lean = -TILT * clamp(s / Math.max(c, 0.01), -1.6, 1.6), u = name === 'front' ? -0.42 : 0.42;
-                ctx.transform(1, lean, 0, 1 + 0.35 * Math.abs(Math.sin(a) * s), 0, (-u * s * TILT - u * c * lean) * K); drawSide(ctx, S.frames[name], y2); ctx.restore();
+                // The sides are painted level. Pitched, every slice of the body moves up or down by how far along the body it lies,
+                // so the halves stay joined at the waist from any side; nearer parts stand a little lower.
+                const ca = Math.cos(a), sa = Math.sin(a), [al, be] = fitAt(S.frames[name], y2), rise = sa - ca * s * TILT, bend = c * (ca - 1), high = -sa * Math.sign(al) * Math.abs(s);      // high: seen end-on, a half that points up is taller
+                ctx.save(); ctx.globalAlpha = base * w; ctx.translate(...at);
+                ctx.transform(1 + bend * be, rise * be, -c * sa, ca + (high > 0 ? 0.5 : 0.25) * high + (1 - ca) * Math.abs(s) * 0.4 + (name === 'rear' && high < 0 ? -0.75 * high : 0), bend * al, rise * al); drawSide(ctx, S.frames[name], y2); ctx.restore();
             }
         };
         const head = () => drawHeadInRound(F, ctx, A, yaw, flip, proj, twAngle, base);
@@ -2506,13 +2543,27 @@
         if (back) head();
         leg('hindFar'); leg('foreFar');
         if (!over) { if (s > 0) leg('hindNear'); else leg('foreNear'); }
-        if (s >= -0.25) tail();
+        brush(false);
         if (s >= 0) { half('rear', R.mRear); if (!over) leg('foreNear'); half('front', R.mFront); }
         else { half('front', R.mFront); if (!over) leg('hindNear'); half('rear', R.mRear); }
         if (over) { leg('hindNear'); leg('foreNear'); }
-        if (s < -0.25) tail();
+        brush(true);
         if (!back) head();
         ctx.restore();
+    }
+
+    // Pieces of tail that can fold over each other: the end nearest the body is cut round and ragged, like a tuft
+    function roundTail(F) {
+        const seg = F.tailLen / TAIL_SEGS, rnd = mulberry(7);
+        return F.rig.tail.map((L, i) => {
+            if (!i) return L;
+            const cv = document.createElement('canvas'), x = cv.getContext('2d'), rad = 1.5 * F.tailR(i / TAIL_SEGS) + 6, x0 = F.tailRoot[0] + i * seg, y0 = F.tailRoot[1];
+            cv.width = L.cv.width; cv.height = L.cv.height; x.drawImage(L.cv, 0, 0);
+            x.setTransform(RES, 0, 0, RES, -L.x * RES, -L.y * RES); x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.moveTo(x0 + 3 * seg, y0 - 3 * rad); x.lineTo(x0 + 0.3 * seg, y0 - 3 * rad);
+            for (let k = 0; k <= 60; k++) { const a = (k / 60 - 0.5) * Math.PI, out = k % 2 ? 1 : 0.7 + 0.2 * rnd(); x.lineTo(x0 + (0.16 - 0.52 * Math.cos(a) * out) * seg, y0 + Math.sin(a) * rad); }
+            x.lineTo(x0 + 0.3 * seg, y0 + 3 * rad); x.lineTo(x0 + 3 * seg, y0 + 3 * rad); x.closePath(); x.fill();
+            return { cv, x: L.x, y: L.y };
+        });
     }
 
     function drawHeadInRound(F, ctx, A, bodyYaw, bodyFlip, proj, twAngle, base) {
@@ -2526,21 +2577,27 @@
             m[4] += at[0] - k[0]; m[5] += at[1] - k[1];
             const ear = i => { const E = F.ears[i]; node(ctx, E.layer, mMul(m, mAbout(E.pivot[0], E.pivot[1], (twitch.ear === i ? twAngle * E.side : 0) + p.ears * 0.5))); };
             ear(0);
-            if (p.jaw > 0.02) { ctx.save(); ctx.transform(...m); ctx.translate(F.head.x, F.head.y); ctx.scale(hs, hs); drawJaw(F, ctx, p.jaw, (u, v) => [u, v], 0); ctx.restore(); }
             node(ctx, R.head, m); ear(1);
             ctx.save(); ctx.transform(...m); drawSettled(ctx, F, 0); ctx.translate(F.head.x, F.head.y); ctx.scale(hs, hs); drawLid(F, ctx, closed); ctx.restore();
         }
         if (w > 0) {
             ctx.save(); ctx.translate(at[0], at[1]); ctx.rotate(own * Math.cos(abs) + p.roll * Math.max(0.3, Math.abs(s))); ctx.scale(flip, 1); ctx.globalAlpha = base * w;
             const nod = -Math.sin(own) * s, P = (u, v, z) => { const d = -u * s + z * c; return [(u - S.np[0]) * c + z * s, v - S.np[1] + nod * 0.32 * d]; };
-            const jaw = () => { if (p.jaw > 0.02) { ctx.save(); ctx.scale(hs, hs); drawJaw(F, ctx, p.jaw, (u, v) => P(u, v, 0), s); ctx.restore(); } };
-            if (s < 0.45) jaw();
+            const jaw = () => drawJaw(F, ctx, S, yaw, Math.max(0, p.jaw), P, nod);
+            const nose = () => {
+                const q = P(-1.12, 0.215, 0), r = lerp(0.08, 0.1, Math.max(0, s)); ctx.save(); ctx.scale(hs, hs);
+                ctx.fillStyle = rgba(pal.dark, 1); ctx.beginPath(); ctx.ellipse(q[0], q[1], r, 0.068, 0.25 * c, 0, TAU); ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(q[0] - 0.015, q[1] - 0.032, 0.03, 0.012, 0.2 * c, 0, TAU); ctx.fill(); ctx.restore();
+            };
+            const away = s < -0.12;            // facing away, nose and jaw are behind the cheek
+            if (away) { nose(); jaw(); }
             // an ear shows in front of the skull or behind it, and slides from the one to the other
             const ears = [['earFar', -1], ['earNear', 1]].map(([k, side]) => [k, smooth(0.02, 0.16, 0.31 * side * c - 0.07 * s)]), a0 = ctx.globalAlpha;
-            for (const [k, front] of ears) if (front < 1) drawSide(ctx, S.frames[k], yaw);
+            const ear = k => { ctx.save(); ctx.translate(EAR_AT[k] * hs * smooth(0.3, 1, c) * c, 0); drawSide(ctx, S.frames[k], yaw); ctx.restore(); };
+            for (const [k, front] of ears) if (front < 1) ear(k);
             drawSide(ctx, S.frames.head, yaw);
-            for (const [k, front] of ears) if (front > 0.01) { ctx.globalAlpha = a0 * front; drawSide(ctx, S.frames[k], yaw); ctx.globalAlpha = a0; }
-            if (s >= 0.45) jaw();
+            for (const [k, front] of ears) if (front > 0.01) { ctx.globalAlpha = a0 * front; ear(k); ctx.globalAlpha = a0; }
+            if (!away) jaw();
             ctx.scale(hs, hs); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
             // both eyes: the profile's eye, laid on the slope of the face
             for (const side of [-1, 1]) {
@@ -2552,33 +2609,56 @@
                 drawEye(F, ctx); drawLid(F, ctx, closed);
                 ctx.restore();
             }
-            if (s > -0.4) {                    // nose, mouth, whiskers
-                const q = P(-1.12, 0.215, 0), r = lerp(0.08, 0.1, Math.max(0, s));
-                ctx.fillStyle = rgba(pal.dark, 1); ctx.beginPath(); ctx.ellipse(q[0], q[1], r, 0.068, 0.25 * c, 0, TAU); ctx.fill();
-                ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(q[0] - 0.015, q[1] - 0.032, 0.03, 0.012, 0.2 * c, 0, TAU); ctx.fill();
+            if (s > -0.45) {                   // mouth and whiskers
                 for (const side of [-1, 1]) {
-                    const see = smooth(-0.1, 0.3, side * c + 0.75 * s); if (see <= 0) continue;
-                    ctx.globalAlpha = base * w * see;
+                    const gone = smooth(-0.45, -0.2, s), see = smooth(-0.1, 0.3, side * c + 0.75 * s) * gone, lip = smooth(0, 0.16, 0.96 * side * c + 0.27 * s) * gone; if (see <= 0) continue;
+                    ctx.globalAlpha = base * w * lip;
                     ctx.strokeStyle = rgba(pal.dark, 0.72); ctx.lineWidth = 0.022;
                     const m = [P(-1.13, 0.292, 0), P(-0.98, 0.35, 0.09 * side), P(-0.78, 0.36, 0.2 * side), P(-0.56, 0.29, 0.33 * side)];
                     ctx.beginPath(); ctx.moveTo(...m[0]); ctx.quadraticCurveTo(...m[1], ...m[2]); ctx.quadraticCurveTo((m[2][0] + m[3][0]) / 2, m[2][1] + 0.02, ...m[3]); ctx.stroke();
-                    ctx.strokeStyle = rgba(pal.dark, 0.3); ctx.lineWidth = 0.011;
+                    ctx.globalAlpha = base * w * see; ctx.strokeStyle = rgba(pal.dark, 0.3); ctx.lineWidth = 0.011;
                     for (const [eu, ev] of [[-0.42, 0.52], [-0.5, 0.66], [-0.66, 0.72]]) { const a = P(-0.9, 0.262, 0.13 * side), b = P(-0.7, 0.36, 0.42 * side), e = P(eu, ev, 0.74 * side); ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(...b, ...e); ctx.stroke(); }
                 }
             }
+            if (!away) { ctx.scale(1 / hs, 1 / hs); nose(); }
             ctx.restore();
         }
+        // where the mouth is, for what it carries
+        const ma = own * Math.cos(abs) + p.roll * Math.max(0.3, Math.abs(s)), mx = flip * (-1 - (F.neckPivot[0] - F.head.x) / hs) * hs * c, my = (0.4 - (F.neckPivot[1] - F.head.y) / hs - Math.sin(own) * s * 0.32 * s) * hs;
+        A.mouth = [bodyFlip * (at[0] + mx * Math.cos(ma) - my * Math.sin(ma)), at[1] + mx * Math.sin(ma) + my * Math.cos(ma)];
         const nx = -1.2 * hs * Math.cos(abs);
         A.nose = [bodyFlip * (at[0] + nx), at[1] + 0.35 * hs];       // where its breath comes out
     }
 
-    // an open mouth: lower jaw, tongue and the dark between
-    function drawJaw(F, ctx, open, P, front) {
-        const a = open * 0.85, cu = -0.46, cv = 0.32, tip = [cu - 0.54 * Math.cos(a), cv + 0.03 + 0.54 * Math.sin(a)], q = P(cu, cv), t = P(...tip), u = P(-1.02, 0.3), wide = lerp(0.13, 0.2, Math.max(0, front));
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = rgba(mix(F.pal.cream, F.pal.creamShade, 0.55), 1); ctx.lineWidth = wide; ctx.beginPath(); ctx.moveTo(...q); ctx.lineTo(...t); ctx.stroke();
-        ctx.fillStyle = ctx.strokeStyle = 'rgb(82,30,32)'; ctx.lineWidth = wide * 0.55; ctx.beginPath(); ctx.moveTo(...q); ctx.lineTo(t[0], t[1] - 0.05); ctx.lineTo(...u); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = 'rgb(222,120,118)'; ctx.lineWidth = wide * 0.5; ctx.beginPath(); ctx.moveTo(lerp(q[0], t[0], 0.35), lerp(q[1], t[1], 0.35) - 0.02); ctx.lineTo(lerp(q[0], t[0], 0.9), lerp(q[1], t[1], 0.9) - 0.05); ctx.stroke();
+    // The lower jaw: a painted piece that turns about the corner of the mouth, with the dark and the tongue behind it.
+    // Shut, it simply completes the muzzle.
+    function drawJaw(F, ctx, S, yaw, open, P, nod) {
+        const hs = F.head.s, fr = S.frames.jaw, c = Math.cos(yaw), s = Math.sin(yaw), a = 0.72 * open, ca = Math.cos(a), sa = Math.sin(a), thick = 1 + 1.5 * smooth(0, 0.5, open);
+        const [hu, hv] = HINGE, swing = (u, v, z) => { const U = u - hu, V = v - hv; return P(hu + U * ca + V * sa, hv + V * ca - U * sa, z); };
+        // what lies inside: seen between the lips, over the edge of the jaw
+        const LIP = [[-0.5, 0.31, 0.3], [-0.64, 0.34, 0.27], [-0.78, 0.355, 0.2], [-0.98, 0.335, 0.09], [-1.1, 0.3, 0]], sides = [-1, 1].filter(k => 0.96 * k * c + 0.27 * s >= 0.08);      // the other side of the mouth is behind the snout
+        const inside = () => {
+            const hole = new Path2D();
+            for (const k of sides) {
+                const up = LIP.map(([u, v, z]) => P(u, v - 0.015, z * k)), low = LIP.map(([u, v, z]) => swing(u, v - 0.012, z * k)).reverse();
+                [...up, ...low].forEach((q, i) => i ? hole.lineTo(...q) : hole.moveTo(...q)); hole.closePath();
+            }
+            ctx.save(); ctx.scale(hs, hs); ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.fillStyle = 'rgb(74,26,30)'; ctx.fill(hole); ctx.save(); ctx.clip(hole);
+            const T = [[-0.58, 0.34], [-0.78, 0.3], [-0.98, 0.33]].map(([u, v]) => swing(u, v, 0)), wide = lerp(0.1, 0.19, Math.max(0, s));
+            ctx.strokeStyle = 'rgb(214,108,110)'; ctx.lineWidth = wide; ctx.beginPath(); ctx.moveTo(...T[0]); ctx.quadraticCurveTo(...T[1], ...T[2]); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,190,184,0.5)'; ctx.lineWidth = wide * 0.25; ctx.beginPath(); ctx.moveTo(lerp(T[1][0], T[2][0], 0.2), lerp(T[1][1], T[2][1], 0.2) - wide * 0.2); ctx.lineTo(T[2][0], T[2][1] - wide * 0.2); ctx.stroke();
+            ctx.restore(); ctx.strokeStyle = rgba(F.pal.dark, 0.6); ctx.lineWidth = 0.018; ctx.stroke(hole); ctx.restore();
+        };
+        const [al, be] = fitAt(fr, yaw), Hu = (hu - S.np[0]) * hs, Hy = (hv - S.np[1]) * hs, Ly = (0.33 - S.np[1]) * hs * (1 - thick) - Hy, down = nod * 0.32 * 0.95 * s * hs;
+        ctx.save();
+        if (open > 0.02 && sides.length) {           // open, nothing of it shows above the upper lip
+            const top = sides.flatMap(k => LIP.map(([u, v, z]) => P(u, v - 0.01, z * k))).sort((a, b) => a[0] - b[0]), n = top.length - 1;
+            ctx.scale(hs, hs); ctx.beginPath(); ctx.moveTo(top[0][0] - 0.3, 3); ctx.lineTo(top[0][0] - 0.3, top[0][1]); for (const q of top) ctx.lineTo(...q); ctx.lineTo(top[n][0] + 0.3, top[n][1]); ctx.lineTo(top[n][0] + 0.3, 3); ctx.clip(); ctx.scale(1 / hs, 1 / hs);
+        }
+        ctx.transform(1 + c * be * (ca - 1), -be * sa, c * sa * thick, thick * ca, c * ((al - Hu) * (ca - 1) + Ly * sa), Hy + Ly * ca - (al - Hu) * sa + down);
+        drawSide(ctx, fr, yaw); ctx.restore();
+        if (open > 0.02) inside();
     }
 
     function drawLid(F, ctx, shut) {
@@ -2654,6 +2734,7 @@
     // w: how often, for: seconds (from, to), side: needs its profile, wild: left out for people who prefer less motion.
     // pose(R, A, t, q, T): t seconds in, T the length of this turn, q four random numbers drawn for this one time.
     const wob = (t, f, p) => Math.sin(t * f + (p || 0)), swell = (t, T, a, b) => smooth(0, a, t) * (1 - smooth(T - (b || a), T, t));
+    const TOSS = [1.18, 1.76], CATCH = 1 / 3;      // when the catch is in the air; how often a pounce succeeds
     const ACTS = {
         stand: { w: 1.5, for: [1.2, 3.6], pose: (R, A) => stance(R, A, {}) },
         sit: { w: 1.5, for: [3, 8], pose: (R, A, t, q) => stance(R, A, plus(SIT, { sway: 0.06 + 0.1 * q[0], beat: 0.9 + 1.4 * q[1] })) },
@@ -2670,9 +2751,11 @@
         dig: { w: 1, for: [1.8, 3.4], wild: true, pose: (R, A, t, q, T) => { const e = swell(t, T, 0.35, 0.4), f = 17 + 5 * q[0], d = ph => { const s = wob(t, f, ph); return { lx: -0.24 + 0.2 * s * e, ly: 0.41 + 0.07 * Math.cos(t * f + ph) * e, lang: 112 - 34 * s }; }; return stance(R, A, { h: 0.58, pitch: -0.24 * e, arch: 0.16, head: -0.5 * e + 0.04 * wob(t, f * 2), tail: 0.8, sway: 0.14, beat: 7, free: e > 0.05 ? { foreNear: d(0), foreFar: d(Math.PI) } : null }); } },
         snap: { w: 1.1, for: [1.75, 1.75], wild: true, pose: (R, A, t, q) => { const c = smooth(0.2, 0.55, t) * (1 - smooth(0.6, 0.68, t)), s = clamp((t - 0.64) / 0.62, 0, 1), up = 4 * s * (1 - s), air = s > 0 && s < 1, k = air ? Math.min(1, up * 2.2) : 0; const p = stance(R, A, { h: 0.7 - 0.17 * c, pitch: 0.1 * c + (0.62 - 0.75 * s) * k, head: 0.35 * (1 - smooth(1, 1.4, t)), jaw: 0.9 * smooth(0.66, 0.82, t) * (1 - smooth(0.93, 0.98, t)), tail: 0.5 - 0.7 * k, ears: -0.2 * k }); p.y -= (0.45 + 0.3 * q[0]) * R.K * up; if (air) for (const id in p.feet) { const f = p.feet[id], fore = id[0] === 'f'; Object.assign(f, { plant: 1 - k, lx: fore ? -0.1 : 0.12, ly: fore ? 0.4 : 0.55, lang: (fore ? 60 : 70) * DEG }); } return p; } },
         call: { w: 0.7, for: [1.8, 2.8], pose: (R, A, t) => { const y = Math.pow(Math.max(0, wob(t, 7.2)), 0.6) * (t < 1.6 ? 1 : 0); return stance(R, A, { head: 0.32, jaw: 0.75 * y, ears: -0.35 * y, h: 0.7 - 0.012 * y, tail: 0.5 - 0.1 * y, x: -0.015 * y }); } },
-        sneeze: { w: 0.7, for: [1.7, 2.1], pose: (R, A, t) => { const a = smooth(0.2, 0.85, t) * (1 - smooth(0.9, 0.98, t)), b = smooth(0.92, 1, t) * (1 - smooth(1.05, 1.5, t)); return stance(R, A, { head: 0.24 * a - 0.5 * b, eye: Math.max(a, b), jaw: 0.35 * a + 0.5 * b, h: 0.7 - 0.03 * b, arch: 0.03 + 0.14 * b, ears: -0.6 * b, roll: 0.1 * b }); } }
+        sneeze: { w: 0.7, for: [1.7, 2.1], pose: (R, A, t) => { const a = smooth(0.2, 0.85, t) * (1 - smooth(0.9, 0.98, t)), b = smooth(0.92, 1, t) * (1 - smooth(1.05, 1.5, t)); return stance(R, A, { head: 0.24 * a - 0.5 * b, eye: Math.max(a, b), jaw: 0.35 * a + 0.5 * b, h: 0.7 - 0.03 * b, arch: 0.03 + 0.14 * b, ears: -0.6 * b, roll: 0.1 * b }); } },
+        // only after a hunt that went well: it shows what it caught, throws it up and snaps it out of the air
+        feast: { w: 0, for: [3.8, 4.4], now: true, pose: (R, A, t) => { const dip = smooth(0.95, 1.12, t) * (1 - smooth(1.14, 1.26, t)), up = smooth(1.16, 1.32, t) * (1 - smooth(1.85, 2.1, t)), gulp = smooth(1.95, 2.1, t) * (1 - smooth(2.15, 2.4, t)), lick = smooth(2.4, 2.5, t) * (1 - smooth(3.1, 3.3, t)); return stance(R, A, { h: 0.7 - 0.05 * dip + 0.015 * up, head: 0.12 * (1 - smooth(2, 2.4, t)) - 0.35 * dip + 0.42 * up - 0.14 * gulp, jaw: 0.2 * (1 - smooth(1.1, 1.2, t)) + 0.85 * smooth(1.2, 1.4, t) * (1 - smooth(TOSS[1] - 0.04, TOSS[1] + 0.03, t)) + 0.14 * lick * (0.5 + 0.5 * wob(t, 17)), eye: Math.max(0.9 * gulp, 0.75 * lick), tail: 0.85, sway: 0.2, beat: 8, ears: -0.25 * gulp }); } }
     };
-    const NAMES = Object.keys(ACTS);
+    const NAMES = Object.keys(ACTS).filter(n => ACTS[n].w);
 
     // ─── the small mind ──────────────────────────────────────────────────────
     function setMode(A, mode, blendFor) {
@@ -2717,7 +2800,8 @@
         if (name !== 'stand') { A.recent.push(name); if (A.recent.length > 4) A.recent.shift(); }
         const a = ACTS[name], go = () => { setMode(A, 'idle', name === 'shake' || name === 'snap' ? 0.2 : 0.45); A.act = name; A.q = [Math.random(), Math.random(), Math.random(), Math.random()]; A.idleFor = between(...a.for); A.gazeAt = 0; };
         // some things it does side-on; for the others it may first turn a little toward you
-        if (a.side || offSide(A) > 1.2 && name !== 'watch') turn(A, profile(A.dir), go);
+        if (a.now) go();
+        else if (a.side || offSide(A) > 1.2 && name !== 'watch') turn(A, profile(A.dir), go);
         else if (name === 'watch' && Math.random() < 0.55) turn(A, profile(A.dir) + A.dir * between(0.5, 1.5), go);
         else if (Math.random() < 0.3) turn(A, profile(A.dir) + A.dir * between(-0.45, 0.7), go);
         else go();
@@ -2757,7 +2841,7 @@
 
     function startPounce(A) {
         A.dir = A.prey; A.prey = null; A.act = null;
-        A.R.preyX = -A.reach * A.R.K;
+        A.R.preyX = -A.reach * A.R.K; A.R.caught = Math.random() < CATCH;
         turn(A, profile(A.dir), A => { A.yaw = profile(A.dir); setMode(A, 'pounce'); A.t = A.R.t = between(0.9, 1.5); });
     }
 
@@ -2796,6 +2880,21 @@
         R.settled = [];
     }
 
+    // What the tail would like to do: [swing, curl], seen from above. It laps round the paws of a fox that sits, covers one
+    // that sleeps, wags in depth, and swings against the stride. Springs make it follow late, like something with weight.
+    function tailWants(A, rate) {
+        const t = clock, near = -foldYaw(A.yaw)[1], calm = REDUCED ? 0.4 : 1, q = A.q || [0.5, 0.5, 0.5, 0.5], wave = (f, p) => calm * Math.sin(t * f + (p || 0));
+        if (A.mode === 'turn') return [0, -clamp(rate * 0.22, -1.3, 1.3)];
+        if (A.mode === 'walk') { const g = A.gaitKind, w = TAU * A.gait; return g.gallop ? [0.16 * Math.sin(w), 0.3 * Math.sin(w - 1)] : g.low > 0.1 ? [0.2 * wave(1.6), 0.8 * wave(3.1)] : [0.3 * calm * Math.sin(w), 0.5 * calm * Math.sin(w - 1.1)]; }
+        if (A.mode !== 'idle') return [0, 0];
+        const sits = A.act === 'sit' || A.act === 'groom' || A.act === 'scratch' || A.act === 'watch' && q[0] >= 0.5;
+        if (A.act === 'lie' || A.act === 'nap') return [0.25 * near, near * (2.5 + 0.12 * wave(0.9))];
+        if (sits && q[1] < 0.75) return [0.3 * near, near * (2.1 + 0.35 * wave(1.3) + 0.25 * Math.max(0, wave(5)) * (q[2] > 0.5 ? 1 : 0))];
+        if (['bow', 'feast', 'watch'].includes(A.act)) return [0.55 * wave(8.5), 0.7 * wave(8.5, -0.9)];
+        if (A.act === 'sniff' || A.act === 'dig') return [0.4 * wave(4.2), 0.6 * wave(4.2, -1)];
+        return [0.42 * wave(1.25, A.seed), 0.8 * wave(1.7, A.seed + 1)];
+    }
+
     // where it looks: at the pointer when that has just moved, else at whatever it fancies
     function updateGaze(A, dt) {
         let hy = 0, look = 0.05 * Math.sin(clock * 0.7), tilt = 0;
@@ -2816,18 +2915,21 @@
         } else if (A.mode === 'turn') hy = foldYaw(A.yaw)[1] * clamp((A.turn.from + A.turn.d - A.yaw) * 0.6, -0.62, 0.62);       // the head goes first
         else if (A.mode === 'walk' && !A.gaitKind.gallop && !A.gaitKind.nose) hy = 0.5 * Math.max(0, Math.sin(clock * 0.8 + A.seed) - 0.6) * 2.4;
         // the head follows like something with weight: a damped spring, stepped finely so it never depends on the frame rate
+        hy = clamp(hy, -1.75, 1.75);
         const want = (A.mode === 'turn' ? foldYaw(A.yaw)[1] : A.dir) * hy;
         if (A.dizzy > 0) { A.dizzy -= dt * 0.55; tilt += 0.28 * Math.max(0, A.dizzy) * Math.sin(clock * 7); }
+        const swish = tailWants(A, (A.yaw - A.yawWas) / dt); if (A.curl === undefined) A.curl = A.cv = 0;
         for (let n = Math.ceil(dt / 0.008), h = dt / n; n > 0; n--) {
             const w = A.mode === 'turn' ? 14 : 8.5;
             A.hv += ((want - A.hy) * w * w - A.hv * 2 * w * 0.85) * h; A.hy += A.hv * h;
-            const tw = -clamp((A.yaw - A.yawWas) / dt * 0.16, -0.85, 0.85) + (calm ? 0.12 * Math.sin(clock * 1.1 + A.seed) : 0);     // the brush trails behind a turn
+            const tw = -clamp((A.yaw - A.yawWas) / dt * 0.16, -0.85, 0.85) + swish[0];     // the brush trails behind a turn
+            A.cv += ((swish[1] - (A.curl || 0)) * 34 - A.cv * 8.5) * h; A.curl += A.cv * h;
             A.tv += ((tw - A.tailYaw) * 60 - A.tv * 7) * h; A.tailYaw += A.tv * h;
         }
         A.yawWas = A.yaw;
         // a fresh side of the coat fades in as soon as it is off the profile, and never stops halfway
-        const fresh = (w, on) => clamp(w + (on ? dt : -dt) * 9, 0, 1), body = offSide(A), head = foldYaw(foldYaw(A.yaw)[0] + foldYaw(A.yaw)[1] * A.hy);
-        A.wBody = fresh(A.wBody, body > 0.09); A.wHead = fresh(A.wHead, head[1] < 0 || Math.abs(head[0]) > 0.11);
+        const fresh = (w, on) => clamp(w + (on ? dt : -dt) * 6, 0, 1), body = offSide(A), head = foldYaw(foldYaw(A.yaw)[0] + foldYaw(A.yaw)[1] * A.hy);
+        A.wBody = fresh(A.wBody, body > 0.09); A.wHead = fresh(A.wHead, A.pose && A.pose.jaw > 0.01 || head[1] < 0 || Math.abs(head[0]) > 0.11);
         A.look = lerp(A.look, look, 1 - Math.exp(-dt * 6)); A.tilt = lerp(A.tilt, tilt, 1 - Math.exp(-dt * 7));
         // blinks come irregularly, sometimes two at once
         if (clock > A.blinkAt) { A.blinkAt = clock + (Math.random() < 0.2 ? 0.28 : between(1.4, 6)); A.blinkT = clock; }
@@ -2845,14 +2947,16 @@
             if (Math.random() < (t1 - t0) * 46) spray.push({ x: A.X - A.dir * 0.45 * A.k, y: A.Y, vx: A.dir * between(120, 380) * m, vy: -between(160, 420) * m, g: 760 * m, r: between(1.5, 5) * m, floor: A.Y + between(0, 26) * m });
             if (at(0.6)) A.marks.push({ x: A.X - A.dir * 0.52 * A.k, y: A.Y + 2, r: 0.2 * A.k, born: clock });
         }
-        if (A.act === 'snap') { if (at(0.66)) { kick(A, 0.3, 10, 0.35); cry(A, 'hop'); } if (at(0.95)) cry(A, 'clop'); if (at(1.26)) { kick(A, 0, 22, 0.42); cry(A, 'land'); } }
+        if (A.act === 'snap') { if (at(0.66)) { kick(A, 0.3, 10, 0.35); cry(A, 'hop'); } if (at(0.95)) cry(A, 'clop'); }
         if (A.act === 'sneeze' && at(0.25)) cry(A, 'gasp');
         if (A.act === 'sneeze' && at(0.95)) { puff(2); cry(A, 'choo'); const n = A.nose; for (let i = 0; i < 16; i++) spray.push({ x: A.X + n[0] * A.k / A.R.K, y: A.Y + n[1] * A.k / A.R.K, vx: -A.dir * between(60, 260) * m, vy: between(-60, 90) * m, g: 420 * m, r: between(0.7, 1.9) * m, floor: A.Y + between(0, 20) * m }); }
         if (A.act === 'call') { for (const t of [0.1, 0.97]) if (at(t)) { puff(1); cry(A, A.q[0] < 0.35 ? 'awoo' : 'yip'); } }
+        if (A.act === 'feast') { if (at(0.35)) cry(A, 'chirp'); if (at(TOSS[0])) cry(A, 'hop'); if (at(TOSS[1])) cry(A, 'clop'); if (at(2.45) || at(2.82)) cry(A, 'lick'); if (at(3.3)) cry(A, oneOf(['giggle', 'yipyip'])); }
         // the smaller noises of a small animal
-        if (A.act === 'dig' && t1 > 0.35 && t1 < T - 0.4 && every(0.17)) cry(A, 'dig');
-        if (A.act === 'scratch' && t1 > 0.5 && t1 < T - 0.4 && every(0.105)) cry(A, 'scratch');
-        if (A.act === 'groom' && t1 > 0.5 && t1 < T - 0.4 && every(0.74)) { cry(A, 'lick'); cry(A, 'lick', 0.33); }
+        const beat = (f, p) => Math.floor((t1 * f + p) / Math.PI) > Math.floor((t0 * f + p) / Math.PI);          // twice in every swing of a paw
+        if (A.act === 'dig' && t1 > 0.3 && t1 < T - 0.3 && beat(17 + 5 * A.q[0], 0.7)) cry(A, 'dig');            // as each paw goes in
+        if (A.act === 'scratch' && t1 > 0.4 && t1 < T - 0.35 && beat(30, 0)) cry(A, 'scratch');
+        if (A.act === 'groom' && t1 > 0.4 && t1 < T - 0.35 && beat(8.5, 0.6)) cry(A, 'lick');
         if (A.act === 'sniff' && (at(0.3) || every(0.95))) cry(A, 'sniff');
         if (A.act === 'stretch' && at(0.8)) cry(A, 'yawn');
         if (A.act === 'bow' && at(0.3)) cry(A, oneOf(['yipyip', 'giggle', 'squeak']));
@@ -2887,13 +2991,12 @@
             p = hopPose(R, s);
             if (!REDUCED && Math.random() < dt * 46) sparkle(A.X + between(-0.5, 0.6) * A.k * A.dir, A.Y - (0.5 + 1.4 * s * (1 - s) + between(-0.3, 0.3)) * A.k, A.k / 236, 40, 0);      // a tail of it through the air
             p.y -= (0.12 * (1 - s) + 1.5 * s * (1 - s)) * K;           // off the page, over its edge, into the snow
-            if (s >= 1) { kick(A, 0, 26, 0.6); cry(A, 'land'); cry(A, 'yipyip', 0.35); leave(A, p); setMode(A, 'idle', 0.3); A.act = 'stand'; A.idleFor = 1.1; p = null; }
+            if (s >= 1) { cry(A, 'yipyip', 0.5); leave(A, p); setMode(A, 'idle', 0.3); A.act = 'stand'; A.idleFor = 1.1; p = null; }
         }
         if (A.mode === 'turn') {
             const done = updateTurn(A), sp = A.turn.spins;
             p = stance(R, A, sp ? { h: 0.66, head: -0.12, tail: 0.35, sway: 0.1, beat: 9, jaw: 0.25, arch: 0.06 } : { h: 0.69 });
             p.y += 0.012 * K * Math.sin(A.t * 22) * (sp ? 1 : 0.4);
-            if (Math.random() < dt * (sp ? 9 : 5)) cry(A, 'step');
             if (sp && Math.random() < dt * 22) kick(A, between(-0.3, 0.3), 1, 0.22);
             if (done) { leave(A, p); A.steps = {}; A.lifts = {}; A.turn.then(A); p = null; }
         }
@@ -2910,12 +3013,14 @@
             const mark = (lx, far) => { A.prints.push([A.X + A.dir * lx * Math.abs(Math.cos(A.heading)) * A.k, A.Y + (far ? -11 : 5) * A.k / 352 + -lx * Math.sin(foldYaw(A.yaw)[0]) * TILT * A.k, A.k, A.dir, clock]); if (A.prints.length > 160) A.prints.shift(); };
             if (g.gallop) {
                 const hit = s => Math.floor(A.gait + s) > Math.floor(was + s);
-                if (hit(0)) { mark(-0.75, false); mark(-0.62, true); kick(A, -0.7, 9, 0.32); cry(A, 'gallop'); if (Math.random() < 0.22) cry(A, oneOf(['pant', 'pant', 'squeak', 'giggle'])); }
-                if (hit(0.52)) { mark(0.05, false); kick(A, 0.1, 7, 0.28); cry(A, 'trot'); }
+                if (hit(0.13)) mark(-0.75, true);
+                if (hit(0.62)) mark(0.05, true);
+                if (hit(0)) { mark(-0.75, false); if (Math.random() < 0.22) cry(A, oneOf(['pant', 'pant', 'squeak', 'giggle'])); }
+                if (hit(0.52)) mark(0.05, false);
             } else {
                 // a print for every forefoot that comes down, and a little powder
                 const down = [0, 0.5].map(h => Math.floor(A.gait + WALK.lag + h));
-                if (A.step) down.forEach((n, far) => { if (n > A.step[far]) { mark(LEGS.fore.pivot[0] - 0.02 - WALK.reach / 2, far); cry(A, g.rate > 1.4 ? 'trot' : 'step'); if (g.nose && Math.random() < 0.6) cry(A, 'sniff', 0.1); else if (g.rate >= 1 && Math.random() < 0.05) cry(A, oneOf(['chirp', 'mrrp', 'pant'])); if (g.rate > 0.9) kick(A, -0.68, g.rate > 1.4 ? 4 : 2, 0.16); } });
+                if (A.step) down.forEach((n, far) => { if (n > A.step[far]) { mark(LEGS.fore.pivot[0] - 0.02 - WALK.reach / 2, far); if (g.nose && Math.random() < 0.6) cry(A, 'sniff', 0.1); else if (g.rate >= 1 && Math.random() < 0.05) cry(A, oneOf(['chirp', 'mrrp', 'pant'])); if (g.rate > 0.9) kick(A, -0.68, g.rate > 1.4 ? 4 : 2, 0.16); } });
                 A.step = down;
             }
             if (left < 1) { leave(A, p); think(A); p = null; }
@@ -2933,18 +3038,58 @@
             if (passed(P.listen + 0.2)) { cry(A, 'rustle'); cry(A, 'rustle', 0.14); cry(A, 'rustle', 0.27); }
             if (passed(1.7)) cry(A, 'vole');
             if (passed(P.launch)) { kick(A, 0.45, 26, 0.55); cry(A, 'hop'); cry(A, 'yip'); }
-            if (passed(P.entry - 0.04)) { kick(A, prey - 0.1, 110, 1); cry(A, 'dive'); }
-            if (passed(P.entry + 0.8)) { cry(A, 'sniff'); cry(A, 'vole', 0.5); }
+            if (passed(P.entry + 0.8)) { cry(A, 'sniff'); if (!R.caught) cry(A, 'vole', 0.5); }
             if (passed(P.entry + 1.2)) cry(A, 'dig');
             if (R.t > P.entry + 0.4 && R.t < P.out - 0.5 && Math.random() < dt * 14) kick(A, prey + (Math.random() - 0.3) * 0.5, 3, 0.5);
-            if (passed(P.land)) { kick(A, 0, 18, 0.4); cry(A, 'land'); cry(A, oneOf(['giggle', 'mrrp', 'squeak', 'sigh']), 0.45); }
-            if (A.t > P.end - 0.15) { leave(A, p); act(A, Math.random() < 0.5 && !REDUCED ? 'shake' : Math.random() < 0.5 ? 'sneeze' : 'stand'); p = null; }
+            if (carries(A)) p.jaw = 0.2;
+            if (passed(P.land)) { cry(A, R.caught ? 'mrrp' : oneOf(['giggle', 'mrrp', 'squeak', 'sigh']), 0.45); }
+            if (A.t > P.end - 0.15) { leave(A, p); act(A, R.caught ? 'feast' : Math.random() < 0.5 && !REDUCED ? 'shake' : Math.random() < 0.5 ? 'sneeze' : 'stand'); p = null; }
         }
         if (A.mode === 'settle') { shedGlitter(A, (A.t - dt) / 1.15, A.t / 1.15, true); p = A.home.pose; if (A.t > 1.15) return true; }
 
         A.pose = blended(A, p || A.pose, p ? dt : 0);
         for (const k in EXTRA) A.pose[k] = A.pose[k] || 0;
+        footfalls(A);
         return false;
+    }
+
+    // what it caught, from the moment it comes out of the snow until it is swallowed
+    const carries = A => A.R.caught && (A.mode === 'pounce' ? A.R.t > POUNCE.out - 0.45 && A.R.t < POUNCE.end : A.mode === 'idle' && A.act === 'feast' && A.t < TOSS[1]);
+    function drawCatch(ctx, A) {
+        const K = A.R.K, k = K / 236, s = A.mode === 'idle' ? clamp((A.t - TOSS[0]) / (TOSS[1] - TOSS[0]), 0, 1) : 0, small = 1 - 0.45 * smooth(0.75, 1, s);
+        ctx.save(); ctx.translate(A.mouth[0], A.mouth[1] - 0.62 * K * 4 * s * (1 - s)); ctx.rotate(s > 0 ? A.dir * s * TAU : 0.13 * Math.sin(clock * 5)); ctx.scale(k * small, k * small); ctx.translate(-1.5, lerp(24, 6, smooth(0, 0.2, s)));
+        ctx.strokeStyle = 'rgb(150,112,100)'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(4, 6); ctx.quadraticCurveTo(8, 17, 2 + 4 * Math.sin(clock * 7), 25); ctx.stroke();
+        ctx.fillStyle = 'rgb(196,150,138)'; for (const [x, y] of [[-7, 7], [10, 7], [-12, -7], [15, -7]]) { ctx.beginPath(); ctx.ellipse(x, y, 3.4, 4.4, 0, 0, TAU); ctx.fill(); }
+        voleBody(ctx, A.R.pal); ctx.restore();
+    }
+
+    // Every sound of a paw comes from the paw itself: it is heard in the frame in which it reaches the snow.
+    const PAWS = ['foreNear', 'foreFar', 'hindNear', 'hindFar'];
+    function footfalls(A) {
+        if (A.mode === 'peel') { A.paws = null; return; }
+        const R = A.R, K = R.K, w = A.paws || (A.paws = { up: [0, 0, 0, 0], air: true, quiet: 0 }), nf = Math.cos(foldYaw(A.yaw)[0]) ** 2, down = [];
+        let high = 9;
+        PAWS.forEach((id, i) => {
+            const q = mApply(R.rig.mLegs[id][2], RX, RY + LEGS[id.slice(0, 4)].len[2] * K), h = ((i % 2 ? -11 : 5) * nf - q[1]) / K;
+            high = Math.min(high, h);
+            if (h > 0.035) w.up[i] = Math.max(w.up[i], h);
+            else if (w.up[i] && h < 0.012) { down.push([i, w.up[i], q[0] / K * Math.abs(Math.cos(A.yaw))]); w.up[i] = 0; }
+        });
+        const running = A.mode === 'walk', hunting = A.mode === 'pounce' && R.t < POUNCE.out;
+        if (hunting) {                      // head first into the snow
+            const n = mApply(R.rig.mHead, R.head.x - 1.1 * R.head.s, R.head.y + 0.25 * R.head.s);
+            if (w.air && R.t > POUNCE.launch + 0.6 && (down.length || n[1] > -0.02 * K)) { w.air = false; kick(A, -A.reach - 0.1, 110, 1); cry(A, 'dive'); }
+            else if (high > 0.2 && R.t < POUNCE.entry) w.air = true;
+            return;
+        }
+        if (high > 0.06 && !running) w.air = true;
+        if (!down.length) return;
+        if (w.air) { w.air = false; w.quiet = A.age + 0.14; kick(A, 0, 22, 0.45); cry(A, 'land'); A.tv += between(4, 7) * (Math.random() < 0.5 ? -1 : 1); return; }
+        if (A.age < w.quiet) return;         // the other paws of the same landing
+        const [i, up, x] = down[0], fore = i < 2, g = running && A.gaitKind;
+        if (g && g.gallop) { kick(A, x, fore ? 6 : 5, 0.3); cry(A, fore ? 'gallop' : 'trot', 0, fore ? 0.85 : 0.75); }
+        else if (g) cry(A, g.rate > 1.4 ? 'trot' : 'step', 0, (fore ? 1 : 0.6) * (g.low > 0.1 ? 0.6 : 1));       // hind paws come down softer, in the print of the forepaw
+        else cry(A, 'step', 0, clamp(up / 0.13, 0.35, 1) * 0.8);
     }
     // from the pose it was in to the one it should have
     function blended(A, p, dt) {
@@ -2996,6 +3141,7 @@
             const edge = R.preyX - 0.4 * K; ctx.scale(flip, 1); ctx.beginPath(); ctx.rect(edge, -9 * K, 12 * K, 9 * K + 4); ctx.rect(edge - 6 * K, -9 * K, 6 * K, 8.92 * K); ctx.clip(); ctx.scale(flip, 1);
         }
         drawFoxInRound(R, ctx, A, twAngle);
+        if (carries(A)) drawCatch(ctx, A);
         ctx.restore();
         if (dived > 0) { ctx.scale(flip, 1); drawHoleLip(R, ctx, dived); }
         ctx.restore();
