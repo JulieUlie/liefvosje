@@ -17,7 +17,7 @@ It is a single HTML page with vanilla JavaScript on a canvas, without libraries;
 
 ## Performance (23 Dec 2026)
 
-Measured in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution): the loose fox draws in about 3 ms per frame, where 30 frames per second allows 33. The other sides of the fox are painted a few milliseconds at a time while you look at the picture.
+Measured for v8 (v9 draws more per frame), in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution): the loose fox draws in about 3 ms per frame, where 30 frames per second allows 33. The other sides of the fox are painted a few milliseconds at a time while you look at the picture.
 
 ## Structure
 
@@ -32,6 +32,13 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **One HTML file:** a generative artwork is a single sketch. Keeping it in one file makes it easy to read, share and host, with nothing to build.
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
+
+## What's new in v9 (24 Dec 2026): a finer coat and more fluid movement
+
+- **A finer coat:** thin hairs, dark at the root and light at the tip, lie over the strands in locks. The flat sides are drawn at a higher resolution, and the eye and nose have more detail. The strands below are the same for every seed as before.
+- **Layers of movement:** the back bends along its whole length, weight sinks and rebounds, the head and ears follow late, and the tail follows joint by joint.
+- **A livelier hunt:** the fox tilts its head to place the sound, shuffles, stretches into the leap, tucks its legs and wriggles in the snow.
+- **A realistic catch rate:** 73% for leaps to the right (north-east) and 60% to the left, after [Červený et al. 2011](https://doi.org/10.1098/rsbl.2010.1145), figures as reported by [National Geographic](https://www.nationalgeographic.com/science/article/foxes-use-the-earths-magnetic-field-as-a-targeting-system). It was one in three.
 
 ## What's new in v8 (23 Dec 2026): a real jaw, a living tail and a catch
 

@@ -382,13 +382,13 @@ test('every paw that comes down is heard at that moment, and nothing else sounds
     await context.close();
 });
 
-test('one hunt in three ends with a catch, which it throws up and eats', async () => {
+test('a hunt succeeds as often as a real one, 73% to the north-east and 60% the other way, which it throws up and eats', async () => {
     const { page, context, errors } = await open('/?seed=4242');
     const r = await page.evaluate(`(() => { ${looseFox}
-        let caught = 0; const N = 4000; for (let i = 0; i < N; i++) { A.reach = 1.6; A.prey = A.dir; startPounce(A); caught += A.R.caught; }
+        const N = 4000, rate = side => { let n = 0; for (let i = 0; i < N; i++) { A.reach = 1.6; A.prey = side; startPounce(A); n += A.R.caught; } return n / N; }, east = rate(-1), west = rate(1);
         const run = hit => { A.mode = 'idle'; A.reach = 1.6; A.prey = A.dir; startPounce(A); A.R.caught = hit; const seen = { carried: 0, acts: new Set() }; for (let i = 0; i < 900 && !(seen.acts.size && A.act !== 'feast' && A.mode === 'idle'); i++) { tick(); if (carries(A)) { seen.carried += dt; if (i % 6 === 0) redraw(); } if (A.mode === 'idle' && A.act) seen.acts.add(A.act); } return { carried: seen.carried, feast: seen.acts.has('feast') }; };
-        return { rate: caught / N, hit: run(true), miss: run(false), random: NAMES.includes('feast') }; })()`);
-    assert.ok(Math.abs(r.rate - 1 / 3) < 0.04, `caught ${r.rate}`);
+        return { east, west, hit: run(true), miss: run(false), random: NAMES.includes('feast') }; })()`);
+    assert.ok(Math.abs(r.east - 0.73) < 0.04 && Math.abs(r.west - 0.6) < 0.04, `caught ${r.east} and ${r.west}`);
     assert.ok(r.hit.feast && r.hit.carried > 2, JSON.stringify(r.hit));
     assert.ok(!r.miss.feast && r.miss.carried === 0, JSON.stringify(r.miss));
     assert.equal(r.random, false);

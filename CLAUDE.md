@@ -2,7 +2,7 @@
 
 Generative artwork: one red fox shown three times in one full-window snow scene (pouncing, walking, asleep), fur grown strand by strand from a flow field, controls floating on top. **Alive** frees the middle fox. Seeded (`?seed=N`).
 
-**Current version: v8** (jaw, 3D tail, paw sounds, catch; live since 23 Dec 2026). Bump this line and add a README "What's new" section on each release.
+**Current version: v9** (finer coat, layers of movement, real catch rate; live since 24 Dec 2026). Bump this line and add a README "What's new" section on each release.
 
 Live: https://liefvosje.julietous.workers.dev
 
@@ -41,7 +41,8 @@ npx wrangler deploy                              # deploy (only when asked)
 - Alive: `startAlive()` takes stills (others, cut-out, hollow) and reuses the walking fox's skeleton around the ground point below its body. `updateAlive()` is the state machine (peel, hop, idle, walk, pounce, settle), `hunt(x, y)` answers clicks, `endAlive()` must restore `R.ground` / `R.at0`. `Math.random()` is fine for behaviour, not for looks.
 - Fox in the round (v6): `growSolid` grows one 3D coat with its own generator and `stepSolid(ms)` paints it from many sides a few ms per frame (`VIEWS`: a coarse set first, then `F.solid.ready`; the angles in between follow until `F.solid.full`); `drawFoxInRound()` hangs legs and tail between projected joints. Yaw 0 = profile left, +90° = toward the viewer; `foldYaw()` mirrors the rest.
 - The lower jaw is its own set of sides (`frames.jaw`, `drawJaw()`); `fitAt()` says how far along the body a spot in a flat side lies, which keeps pitched halves joined. The tail bends in depth through `A.tailYaw` + `A.curl` (`tailWants()`), its pieces have a rounded end (`roundTail()`).
-- Paw sounds only come from `footfalls()`, which watches the solved paws; never add a paw sound by hand. `CATCH` = chance that a hunt succeeds, followed by the `feast` act (weight 0: never picked at random).
+- Fine coat and movement (v9): `fineHairs()` lays thin two-tone hairs over the strands with its own dice (the strand sum stays the same); flat layers have their own resolution `FINE` (`L.res`). `bendNode()` bends the torso in slices. `moveLayers()` puts secondary motion on `A.show`, never back into `A.pose`. `CATCH(dir)` = 0.73 to the right (north-east), 0.6 to the left (Cerveny et al. 2011, via National Geographic).
+- Paw sounds only come from `footfalls()`, which watches the solved paws; never add a paw sound by hand. `CATCH(dir)` = chance that a hunt succeeds, followed by the `feast` act (weight 0: never picked at random).
 - Behaviour: `ACTS` (what it does standing still), `GAITS`, `think()` picks the next thing, `actEffects()` has the moments inside an act (snow, breath, sounds). `wild` acts are left out under `REDUCED`.
 - Glitter: `shedGlitter()` / `drawShine()` during `PEEL` and on the way back. Sounds: `SOUNDS` + `LEVEL` (loudness per sound, measured) + `cry(A, name, wait)`; audio only starts from the Alive click, `setSound()` remembers the choice in localStorage.
 - Layers are prerendered to offscreen canvases and drawn with `blit()`; in the still picture `draw()` only animates breath, blinks, ear twitch, snow, vapour.

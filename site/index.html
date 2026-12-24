@@ -268,6 +268,7 @@
     const GOLDEN_PITCH = Math.atan(Math.log(PHI) / (Math.PI / 2));   // ≈ 17.03°
     const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const DPR = (window.devicePixelRatio || 1) > 1.2 ? 1.5 : 1;
+    let FINE = 1.6;                      // the same for the flat sides, which are drawn finer
     let RES = 1;                         // layer pixels per unit, set for the size the foxes are shown at
     const GROW_FRAMES = 96;
     const BASE_DENSITY = 0.05;          // strands per px² at furDensity 14000
@@ -427,7 +428,7 @@
         clearTimeout(rebuildTimer);          // a direct build makes any pending one redundant
         endAlive();
         if (foxes) for (const k in foxes) disposeFox(foxes[k]);
-        RES = clamp(PX * 0.85, 0.6, 1.5);
+        RES = clamp(PX * 0.85, 0.6, 1.5); FINE = clamp(PX * 1.5, 1.2, 2);
         foxes = {};
         for (const pose of ['pouncing', 'walking', 'sleeping']) { seedRandom(); foxes[pose] = buildFox(pose); }
         fox = foxes.walking;
@@ -531,7 +532,7 @@
         ctx.restore();
     }
 
-    function blit(ctx, L) { ctx.drawImage(L.cv, L.x, L.y, L.cv.width / RES, L.cv.height / RES); }
+    function blit(ctx, L) { const q = L.res || RES; ctx.drawImage(L.cv, L.x, L.y, L.cv.width / q, L.cv.height / q); }
     const easeGrow = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -896,10 +897,30 @@
                 const g = norm2(gx, gy);
                 ox = g[0] * edge * 0.55 * fl; oy = g[1] * edge * 0.55 * fl;
             }
-            out.push({ p: integrate(part, x, y, len, 7, bend, ox, oy, q), w, c: rgba(col, pass === 0 ? 0.95 : random(0.82, 1)), pass });
+            out.push({ p: integrate(part, x, y, len, 7, bend, ox, oy, q), w, c: rgba(col, pass === 0 ? 0.95 : random(0.82, 1)), pass, col });
         }
         out.sort((a, b) => a.pass - b.pass);
         return out;
+    }
+
+    // The top coat: many thin hairs over the strands, dark at the root and light at the tip, gathered in locks with
+    // shadow between them. It has a dice of its own, so the strands below stay what they always were for a seed.
+    function fineHairs(F, part) {
+        const was = chance; randomSeed(hashSeed(params.seed + 31 * Math.round(part.nz * 10)));
+        const out = makeStrands(F, { ...part, density: part.density * 1.9, width: part.width * 0.42 }).filter(s => s.pass > 0);
+        for (const s of out) {
+            const lock = noise(s.p[0] * 0.075, s.p[1] * 0.075, part.nz + 23), k = 0.62 + 0.72 * smooth(0.25, 0.7, lock);
+            s.root = rgba(mul(s.col, 0.62 * k), 0.75); s.tip = rgba(mix(mul(s.col, 1.16 * k), F.pal.rim, s.pass === 2 ? 0.3 : 0.06), 0.95);
+        }
+        chance = was;
+        return out;
+    }
+    function drawHair(ctx, s) {
+        const p = s.p, n = p.length;
+        ctx.lineCap = 'round'; ctx.lineWidth = s.w; ctx.strokeStyle = s.root;
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < n - 4; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke();
+        ctx.lineWidth = s.w * 0.62; ctx.strokeStyle = s.tip;
+        ctx.beginPath(); ctx.moveTo(p[4], p[5]); for (let i = 6; i < n; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke();
     }
 
     function integrate(part, x, y, len, steps, bend, ox, oy, q) {
@@ -942,12 +963,13 @@
         const x0 = Math.floor(clamp(part.box[0], -60, W)), y0 = Math.floor(clamp(part.box[1], -60, H));
         const x1 = Math.ceil(clamp(part.box[2], 0, W + 60)), y1 = Math.ceil(clamp(part.box[3], 0, H + 60));
         const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.ceil((x1 - x0) * RES)); cv.height = Math.max(1, Math.ceil((y1 - y0) * RES));
+        cv.width = Math.max(1, Math.ceil((x1 - x0) * FINE)); cv.height = Math.max(1, Math.ceil((y1 - y0) * FINE));
         const ctx = cv.getContext('2d');
-        ctx.setTransform(RES, 0, 0, RES, -x0 * RES, -y0 * RES);
-        const L = { cv, ctx, x: x0, y: y0, ops: [], done: 0 };
+        ctx.setTransform(FINE, 0, 0, FINE, -x0 * FINE, -y0 * FINE);
+        const L = { cv, ctx, x: x0, y: y0, ops: [], done: 0, res: FINE };
         L.ops.push(c => undercoat(F, part, c));
         for (const s of makeStrands(F, part)) L.ops.push(s);
+        for (const s of fineHairs(F, part)) L.ops.push(c => drawHair(c, s));
         F.layers.push(L);
         return L;
     }
@@ -1496,13 +1518,26 @@
         ctx.translate(-0.34, -0.035); ctx.rotate(-0.22);
         ctx.fillStyle = rgba(pal.dark, 0.95);
         ctx.beginPath(); ctx.moveTo(-0.17, 0.045); ctx.quadraticCurveTo(-0.05, -0.115, 0.125, -0.035); ctx.quadraticCurveTo(0.03, 0.095, -0.17, 0.045); ctx.fill();
-        ctx.fillStyle = rgba(shift(pal.amber, 2, 0.1, 0.08), 1);
-        ctx.beginPath(); ctx.ellipse(-0.012, -0.004, 0.08, 0.052, 0, 0, TAU); ctx.fill();
+        const iris = ctx.createRadialGradient(-0.018, 0.012, 0.01, -0.012, -0.004, 0.08);
+        iris.addColorStop(0, rgba(shift(pal.amber, 8, 0.2, 0.22), 1)); iris.addColorStop(0.55, rgba(shift(pal.amber, 2, 0.1, 0.06), 1)); iris.addColorStop(1, rgba(shift(pal.amber, -12, 0, -0.2), 1));
+        ctx.save(); ctx.beginPath(); ctx.ellipse(-0.012, -0.004, 0.08, 0.052, 0, 0, TAU); ctx.fillStyle = iris; ctx.fill(); ctx.clip();
+        ctx.lineWidth = 0.004;
+        for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; ctx.strokeStyle = i % 2 ? 'rgba(255,226,140,0.4)' : 'rgba(96,44,8,0.4)'; ctx.beginPath(); ctx.moveTo(-0.02 + Math.cos(a) * 0.024, -0.004 + Math.sin(a) * 0.03); ctx.lineTo(-0.012 + Math.cos(a) * 0.076, -0.004 + Math.sin(a) * 0.05); ctx.stroke(); }
+        const lid = ctx.createLinearGradient(0, -0.06, 0, 0.01); lid.addColorStop(0, 'rgba(30,12,4,0.75)'); lid.addColorStop(1, 'rgba(30,12,4,0)'); ctx.fillStyle = lid; ctx.fillRect(-0.1, -0.06, 0.2, 0.07);
+        ctx.restore();
         ctx.fillStyle = rgba(pal.dark, 1);
         ctx.beginPath(); ctx.ellipse(-0.02, -0.004, 0.024, 0.05, 0.15, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.95)';
-        ctx.beginPath(); ctx.arc(-0.042, -0.024, 0.016, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(-0.042, -0.024, 0.015, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(205,224,255,0.5)'; ctx.beginPath(); ctx.ellipse(0.018, 0.022, 0.022, 0.007, -0.3, 0, TAU); ctx.fill();
         ctx.restore();
+    }
+    function drawNose(ctx, pal, x, y, r, c) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(0.25 * c);
+        const g = ctx.createRadialGradient(-0.02, -0.035, 0.005, 0, 0, r * 1.1); g.addColorStop(0, 'rgb(112,96,96)'); g.addColorStop(0.4, 'rgb(52,38,37)'); g.addColorStop(1, 'rgb(16,10,10)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r, 0.068, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgb(6,3,3)'; ctx.lineWidth = 0.02; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-0.035 * c, 0.012); ctx.quadraticCurveTo(-0.005, -0.008, 0.02, 0.024); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(-0.018, -0.036, 0.026, 0.01, 0, 0, TAU); ctx.fill(); ctx.restore();
     }
 
     function drawProfileFace(F, ctx) {
@@ -1514,10 +1549,7 @@
         drawEye(F, ctx);
 
         // nose
-        ctx.fillStyle = rgba(pal.dark, 1);
-        ctx.beginPath(); ctx.ellipse(-1.12, 0.215, 0.08, 0.068, 0.25, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        ctx.beginPath(); ctx.ellipse(-1.135, 0.183, 0.03, 0.012, 0.2, 0, TAU); ctx.fill();
+        drawNose(ctx, pal, -1.12, 0.215, 0.08, 1);
 
         // mouth, with the little upturn at the corner
         ctx.strokeStyle = rgba(pal.dark, 0.72); ctx.lineWidth = 0.022;
@@ -1551,6 +1583,7 @@
     function applyPose(F, p) {
         const K = F.K, R = F.rig, M = mPlace(RX, RY, p.pitch, p.x, p.y);
         const jx = RX, jy = RY;
+        R.mBody = M; R.arch = p.arch; R.ripple = p.ripple || 0; R.beat = p.beat || 0;
         R.mFront = mMul(M, mAbout(jx, jy, -p.arch));
         R.mRear = mMul(M, mAbout(jx, jy, p.arch));
         R.mHead = mMul(R.mFront, mAbout(F.neckPivot[0], F.neckPivot[1], p.head));
@@ -1573,7 +1606,7 @@
         const lift = (params.tailCurl - 1) * 1.6;
         let T = mMul(R.mRear, mAbout(F.tailRoot[0], F.tailRoot[1], p.tail - lift * 0.5));
         for (let i = 0; i < TAIL_SEGS; i++) {
-            if (i > 0) T = mMul(T, mAbout(F.tailRoot[0] + i / TAIL_SEGS * F.tailLen, F.tailRoot[1], p.tailStep - lift * 0.3 + p.sway * Math.sin(p.swayT - i * 0.8)));
+            if (i > 0) T = mMul(T, mAbout(F.tailRoot[0] + i / TAIL_SEGS * F.tailLen, F.tailRoot[1], p.tailStep - lift * 0.3 + p.sway * Math.sin(p.swayT - i * 0.8) + (p.lag ? p.lag[i] : 0)));
             R.mTail.push(T);
         }
         const n = F.fromHead(-1.2, 0.3);
@@ -1714,13 +1747,25 @@
     // ─── drawing an awake fox ────────────────────────────────────────────────
     function node(ctx, L, m) { ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); blit(ctx, L); ctx.restore(); }
 
+    // The torso bends along its whole length: each half is laid down in slices, and every slice turns a little further
+    // than the one nearer the waist. A ripple runs through the coat from front to back.
+    function bendNode(ctx, F, L, front) {
+        const R = F.rig, K = F.K, n = 26, w = L.cv.width / n, q = L.res, sgn = front ? -1 : 1, lap = Math.ceil((3 + 70 * Math.abs(R.arch)) * q);      // the slices overlap further the more it bends
+        for (let k = 0; k < n; k++) {
+            const i = front ? n - 1 - k : k, a = Math.max(0, Math.floor(i * w) - lap), b = Math.min(L.cv.width, Math.ceil((i + 1) * w) + lap), u = (L.x + (i + 0.5) * w / q - RX) / K;
+            const m = mMul(R.mBody, mAbout(RX, RY, sgn * R.arch * smooth(0, 0.3, sgn * u)));
+            ctx.save(); ctx.transform(...m); ctx.translate(0, R.ripple * K * Math.sin(R.beat - u * 7));
+            ctx.drawImage(L.cv, a, 0, b - a, L.cv.height, L.x + a / q, L.y, (b - a) / q, L.cv.height / q); ctx.restore();
+        }
+    }
+
     function drawAwakeFox(F, ctx, twAngle) {
         const R = F.rig;
         const leg = id => { for (let i = 2; i >= 0; i--) node(ctx, R.legs[id][i], R.mLegs[id][i]); };
         const snowOn = (m, part) => { ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); drawSettled(ctx, F, part); ctx.restore(); };
         leg('hindFar'); leg('foreFar');
         for (let i = TAIL_SEGS - 1; i >= 0; i--) node(ctx, R.tail[i], R.mTail[i]);
-        node(ctx, R.rear, R.mRear); node(ctx, R.front, R.mFront);
+        bendNode(ctx, F, R.rear, false); bendNode(ctx, F, R.front, true);
         snowOn(R.mRear, 2); snowOn(R.mFront, 1);
         leg('hindNear'); leg('foreNear');
         const ear = i => { const E = F.ears[i]; node(ctx, E.layer, mMul(R.mHead, mAbout(E.pivot[0], E.pivot[1], twitch.ear === i ? twAngle * E.side : 0))); };
@@ -2038,7 +2083,7 @@
         };
         S.headSdf = headSdf;
         const torso = (part, side) => ({
-            unit: K, ox: 0, oy: 0, sdf: torsoSdf, box: side < 0 ? [-1, -0.5, -0.3, 0.12, 0.3, 0.3] : [-0.12, -0.3, -0.3, 0.7, 0.3, 0.3], n: 13500, width: part.width,
+            unit: K, ox: 0, oy: 0, sdf: torsoSdf, box: side < 0 ? [-1, -0.5, -0.3, 0.12, 0.3, 0.3] : [-0.12, -0.3, -0.3, 0.7, 0.3, 0.3], n: 20000, width: part.width * 0.76,
             keep: u => side < 0 ? u < 0.1 - 0.12 * noise((RX + u * K) * 0.09, 3.1) : u > -0.1,
             coat: (u, v, z, n) => part.coat(RX + u * K, RY + v * K, { n }),
             ao: (u, v, z, n) => part.ao(RX + u * K, RY + v * K, { n }),
@@ -2046,7 +2091,7 @@
             len: u => (20 + 9 * (1 - smooth(-0.6, -0.3, u))) * fur, lift: 0.12, soft: 1
         });
         const headSpec = {
-            unit: hs, ox: -np[0], oy: -np[1], sdf: headSdf, box: [-1.25, -0.65, -0.72, 0.72, 0.72, 0.72], n: 23000, width: head.width, keep: () => true,
+            unit: hs, ox: -np[0], oy: -np[1], sdf: headSdf, box: [-1.25, -0.65, -0.72, 0.72, 0.72, 0.72], n: 32000, width: head.width * 0.8, keep: () => true,
             coat: (u, v, z) => profileCoat(pal, u, v, 1 - smooth(0.08, 0.2, Math.abs(z))),
             ao: (u, v, z, n) => (1 + 0.42 * smooth(0, 0.8, n[1])) * (1 - 0.08 * smooth(0.3, 0.7, v)),
             dir: (u, v, z) => { const w = smooth(-0.1, 0.35, u) * smooth(-0.15, 0.2, v); return [lerp(u + 1.25, 0.6, w), lerp(v - 0.24, 0.62, w), lerp(z, Math.sign(z) * 0.35, w)]; },
@@ -2482,7 +2527,7 @@
     // V: { yaw, steps } from the mind below. The skeleton is solved in the plane of the body, as before; here its joints
     // get their distance from the midline, are turned to the yaw, and the painted pieces are hung between them.
     function drawFoxInRound(F, ctx, A, twAngle) {
-        const R = F.rig, K = F.K, p = A.pose, S = F.solid, [yaw, flip] = foldYaw(A.yaw), c = Math.cos(yaw), s = Math.sin(yaw);
+        const R = F.rig, K = F.K, p = shown(A), S = F.solid, [yaw, flip] = foldYaw(A.yaw), c = Math.cos(yaw), s = Math.sin(yaw);
         const w3 = S && S.ready ? A.wBody : 0, base = ctx.globalAlpha;
         ctx.save(); ctx.scale(flip, 1);
         const proj = (x, y, z) => [x * c + z * s, y + (z * c - x * s) * TILT];
@@ -2527,7 +2572,7 @@
         })();
         const half = (name, m) => {
             const flat = R[name], tw = (name === 'front' ? 1 : -1) * p.twist, y2 = clamp(yaw + tw * flip, -Math.PI / 2, Math.PI / 2), w = Math.max(w3, S && S.ready ? smooth(0.03, 0.12, Math.abs(tw)) : 0);
-            if (w < 1) { node(ctx, flat, m); ctx.save(); ctx.transform(...m); drawSettled(ctx, F, name === 'front' ? 1 : 2); ctx.restore(); }
+            if (w < 1) { bendNode(ctx, F, flat, name === 'front'); ctx.save(); ctx.transform(...m); drawSettled(ctx, F, name === 'front' ? 1 : 2); ctx.restore(); }
             if (w > 0) {
                 const o = mApply(m, RX, RY), at = proj(o[0], o[1], 0), a = Math.atan2(m[1], m[0]);
                 // The sides are painted level. Pitched, every slice of the body moves up or down by how far along the body it lies,
@@ -2559,15 +2604,15 @@
             if (!i) return L;
             const cv = document.createElement('canvas'), x = cv.getContext('2d'), rad = 1.5 * F.tailR(i / TAIL_SEGS) + 6, x0 = F.tailRoot[0] + i * seg, y0 = F.tailRoot[1];
             cv.width = L.cv.width; cv.height = L.cv.height; x.drawImage(L.cv, 0, 0);
-            x.setTransform(RES, 0, 0, RES, -L.x * RES, -L.y * RES); x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.moveTo(x0 + 3 * seg, y0 - 3 * rad); x.lineTo(x0 + 0.3 * seg, y0 - 3 * rad);
+            x.setTransform(L.res, 0, 0, L.res, -L.x * L.res, -L.y * L.res); x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.moveTo(x0 + 3 * seg, y0 - 3 * rad); x.lineTo(x0 + 0.3 * seg, y0 - 3 * rad);
             for (let k = 0; k <= 60; k++) { const a = (k / 60 - 0.5) * Math.PI, out = k % 2 ? 1 : 0.7 + 0.2 * rnd(); x.lineTo(x0 + (0.16 - 0.52 * Math.cos(a) * out) * seg, y0 + Math.sin(a) * rad); }
             x.lineTo(x0 + 0.3 * seg, y0 + 3 * rad); x.lineTo(x0 + 3 * seg, y0 + 3 * rad); x.closePath(); x.fill();
-            return { cv, x: L.x, y: L.y };
+            return { cv, x: L.x, y: L.y, res: L.res };
         });
     }
 
     function drawHeadInRound(F, ctx, A, bodyYaw, bodyFlip, proj, twAngle, base) {
-        const R = F.rig, p = A.pose, S = F.solid, hs = F.head.s, pal = F.pal, n = mApply(R.mFront, F.neckPivot[0], F.neckPivot[1]), at = proj(n[0], n[1], 0);
+        const R = F.rig, p = shown(A), S = F.solid, hs = F.head.s, pal = F.pal, n = mApply(R.mFront, F.neckPivot[0], F.neckPivot[1]), at = proj(n[0], n[1], 0);
         const own = Math.atan2(R.mHead[1], R.mHead[0]);
         // the head has a yaw of its own, measured in the same mirrored view as the body
         const abs = bodyYaw + bodyFlip * A.hy, [yaw, flip] = foldYaw(abs), c = Math.cos(yaw), s = Math.sin(yaw), w = !S || !S.ready ? 0 : flip < 0 || Math.abs(yaw) > 0.4 ? 1 : A.wHead;
@@ -2586,8 +2631,7 @@
             const jaw = () => drawJaw(F, ctx, S, yaw, Math.max(0, p.jaw), P, nod);
             const nose = () => {
                 const q = P(-1.12, 0.215, 0), r = lerp(0.08, 0.1, Math.max(0, s)); ctx.save(); ctx.scale(hs, hs);
-                ctx.fillStyle = rgba(pal.dark, 1); ctx.beginPath(); ctx.ellipse(q[0], q[1], r, 0.068, 0.25 * c, 0, TAU); ctx.fill();
-                ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(q[0] - 0.015, q[1] - 0.032, 0.03, 0.012, 0.2 * c, 0, TAU); ctx.fill(); ctx.restore();
+                drawNose(ctx, pal, q[0], q[1], r, c); ctx.restore();
             };
             const away = s < -0.12;            // facing away, nose and jaw are behind the cheek
             if (away) { nose(); jaw(); }
@@ -2734,7 +2778,9 @@
     // w: how often, for: seconds (from, to), side: needs its profile, wild: left out for people who prefer less motion.
     // pose(R, A, t, q, T): t seconds in, T the length of this turn, q four random numbers drawn for this one time.
     const wob = (t, f, p) => Math.sin(t * f + (p || 0)), swell = (t, T, a, b) => smooth(0, a, t) * (1 - smooth(T - (b || a), T, t));
-    const TOSS = [1.18, 1.76], CATCH = 1 / 3;      // when the catch is in the air; how often a pounce succeeds
+    const TOSS = [1.18, 1.76], CATCH = dir => dir < 0 ? 0.73 : 0.6;      // when the catch is in the air; how often a pounce succeeds
+    // Prey under snow, 84 wild foxes (Cerveny et al. 2011): 73% leaping north-east, 60% the opposite way. The low sun
+    // stands on the left, in the south-west, so a leap to the right (dir -1) goes north-east.
     const ACTS = {
         stand: { w: 1.5, for: [1.2, 3.6], pose: (R, A) => stance(R, A, {}) },
         sit: { w: 1.5, for: [3, 8], pose: (R, A, t, q) => stance(R, A, plus(SIT, { sway: 0.06 + 0.1 * q[0], beat: 0.9 + 1.4 * q[1] })) },
@@ -2841,7 +2887,7 @@
 
     function startPounce(A) {
         A.dir = A.prey; A.prey = null; A.act = null;
-        A.R.preyX = -A.reach * A.R.K; A.R.caught = Math.random() < CATCH;
+        A.R.preyX = -A.reach * A.R.K; A.R.caught = Math.random() < CATCH(A.dir);
         turn(A, profile(A.dir), A => { A.yaw = profile(A.dir); setMode(A, 'pounce'); A.t = A.R.t = between(0.9, 1.5); });
     }
 
@@ -3049,6 +3095,7 @@
 
         A.pose = blended(A, p || A.pose, p ? dt : 0);
         for (const k in EXTRA) A.pose[k] = A.pose[k] || 0;
+        moveLayers(A, dt);
         footfalls(A);
         return false;
     }
@@ -3091,6 +3138,43 @@
         else if (g) cry(A, g.rate > 1.4 ? 'trot' : 'step', 0, (fore ? 1 : 0.6) * (g.low > 0.1 ? 0.6 : 1));       // hind paws come down softer, in the print of the forepaw
         else cry(A, 'step', 0, clamp(up / 0.13, 0.35, 1) * 0.8);
     }
+    // ─── layers of movement ──────────────────────────────────────────────────
+    // The pose says where the body should be; these lie on top and never feed back into it: weight that sinks and rebounds,
+    // a head that stays level and nods late, ears with a will of their own, a brush that follows joint by joint, breath,
+    // and in the hunt the listening, the shuffle, the stretch, the tuck and the wriggle.
+    const shown = A => A.show ? { ...A.show, jaw: A.pose.jaw, eye: A.pose.eye } : A.pose;
+    function moveLayers(A, dt) {
+        const p = A.pose, R = A.R, K = R.K; if (A.mode === 'peel' || A.mode === 'settle' || !p) { A.show = A.lay = null; return; }
+        const L = A.lay || (A.lay = { y: p.y, pitch: p.pitch, vy: 0, puff: 0, s: {}, lag: [0, 0, 0, 0], lv: [0, 0, 0, 0] }), d = Math.max(dt, 1e-4), calm = REDUCED ? 0.35 : 1, t = clock;
+        const spring = (k, want, f, z) => { const s = L.s[k] || (L.s[k] = [want, 0]); for (let n = Math.ceil(dt / 0.006), h = dt / n; n > 0; n--) { s[1] += ((want - s[0]) * f * f - s[1] * 2 * z * f) * h; s[0] += s[1] * h; } return s[0]; };
+        const vy = clamp((p.y - L.y) / d / K, -5, 5), vp = clamp((p.pitch - L.pitch) / d, -6, 6), ay = clamp((vy - L.vy) / d, -40, 40); L.y = p.y; L.pitch = p.pitch; L.vy = vy;
+        const walking = A.mode === 'walk', g = walking && A.gaitKind, w = TAU * A.gait, run = g ? g.gallop ? 1 : g.rate > 1.4 ? 0.65 : 0.35 : 0;
+        L.puff += dt * (2 + 9 * spring('breath', run, 1.2, 1));                  // out of breath for a while after a run
+        const sink = spring('sink', clamp(ay * 0.0016, -0.03, 0.045), 15, 0.32), nod = spring('nod', clamp(-vp * 0.05 - vy * 0.05, -0.22, 0.22), 11, 0.42), ear = spring('ear', clamp(-Math.abs(vy) * 0.1 - run * 0.16, -0.5, 0), 13, 0.3), stretch = spring('stretch', clamp(-vy * 0.03, -0.1, 0.1), 10, 0.45);
+        const q = { ...p, feet: p.feet, x: p.x, y: p.y + calm * sink * K, pitch: p.pitch, arch: p.arch + calm * (stretch + 0.007 * Math.sin(L.puff)), head: p.head + calm * nod, ears: (p.ears || 0) + calm * (ear + 0.05 * Math.sin(t * 2.3) * Math.sin(t * 0.9 + A.seed)), roll: p.roll || 0, ripple: calm * (0.0022 + 0.004 * run), beat: walking ? 2 * w : L.puff };
+        if (walking && !g.gallop) {                    // shoulders and hips take the weight in turn; the head stays level
+            q.x += calm * 0.012 * K * Math.sin(2 * w + 0.4); q.pitch += calm * 0.018 * Math.sin(2 * w - 0.7); q.arch += calm * 0.026 * Math.sin(2 * w + 2.6); q.head -= calm * (0.03 * Math.sin(2 * w - 1.1) - 0.016 * Math.sin(w)); q.roll += calm * 0.05 * Math.sin(w);
+            if (g.low > 0.1) { q.y += calm * 0.012 * K * Math.sin(w); q.arch += 0.04 * calm * Math.sin(w + 1); }
+        } else if (walking) { q.arch += calm * 0.06 * Math.sin(w + 2.4); q.head -= calm * 0.5 * (p.pitch || 0); }
+        else if (A.mode === 'idle') { q.x += calm * 0.008 * K * Math.sin(t * 0.83 + A.seed); q.pitch += calm * 0.008 * Math.sin(t * 0.61); }
+        let whip = 0;
+        if (A.mode === 'pounce') {
+            const P = POUNCE, h = R.t, on = (a, b, e = 0.18) => smooth(a, a + e, h) * (1 - smooth(b - e, b, h)), listen = on(0.2, P.launch - 0.1, 0.35), crouch = on(P.listen, P.launch), air = on(P.launch, P.entry + 0.05), up = on(P.launch - 0.05, P.launch + 0.5), fall = on(P.entry - 0.55, P.entry + 0.1), under = on(P.entry + 0.25, P.out - 0.25), out = on(P.out - 0.1, P.end, 0.3);
+            const cock = spring('cock', listen * (Math.sin(h * 2.1) > 0 ? 0.42 : -0.3), 12, 0.5);      // it tilts its head this way and that to place the sound
+            q.roll += calm * (cock + out * 0.4 * Math.sin(h * 30) * (1 - smooth(P.out + 0.5, P.land, h))); q.head += calm * (0.1 * listen * Math.sin(h * 1.7) - 0.14 * up + 0.1 * fall + 0.05 * under * Math.sin(h * 15));
+            q.ears += calm * (0.3 * listen * Math.sin(h * 5.3) * Math.sin(h * 1.9) + 0.25 * crouch - 0.35 * air);
+            q.pitch += calm * (0.03 * crouch * Math.sin(h * 24) + 0.05 * under * Math.sin(h * 9)); q.x += calm * 0.016 * K * crouch * Math.sin(h * 12);
+            q.arch += calm * (-0.14 * up + 0.12 * fall + 0.06 * under * Math.sin(h * 13)); q.ripple += calm * (0.004 * crouch + 0.007 * on(P.entry, P.entry + 0.7, 0.05) + 0.004 * under);
+            whip = calm * (0.12 * crouch * Math.sin(h * 14) - 0.16 * up + 0.2 * fall + 0.2 * under * Math.sin(h * 8));
+            if (air > 0) { q.feet = {}; for (const id in p.feet) { const f = p.feet[id], fore = id[0] === 'f', far = id.endsWith('Far') ? 0.9 : 0; q.feet[id] = { ...f, lx: (f.lx || 0) + calm * air * (fore ? -0.05 * fall : 0.1 * up - 0.1 * fall + 0.03 * Math.sin(h * 7 + far)), ly: (f.ly || 0) - calm * air * (fore ? 0.07 * (1 - fall) : 0.06 * fall) }; } }
+        }
+        // the brush: every joint runs after the one before it
+        const drive = clamp(-vp * 0.09 - vy * 0.13, -0.4, 0.4) * calm + whip;
+        for (let n = Math.ceil(dt / 0.006), h = dt / n; n > 0; n--) for (let i = 1; i < 4; i++) { const want = i === 1 ? drive : L.lag[i - 1] * 1.05, f = 15 - 2.2 * i; L.lv[i] += ((want - L.lag[i]) * f * f - L.lv[i] * 0.75 * f) * h; L.lag[i] = clamp(L.lag[i] + L.lv[i] * h, -0.55, 0.55); }
+        q.lag = L.lag; if (!p.feet) q.feet = p.local;
+        applyPose(R, q); A.show = q;
+    }
+
     // from the pose it was in to the one it should have
     function blended(A, p, dt) {
         applyPose(A.R, p);
