@@ -15,9 +15,9 @@ It is a single HTML page with vanilla JavaScript on a canvas, without libraries;
 
 **Share a fox:** the seed is kept in the address (`?seed=777`), so every fox can be bookmarked or sent on.
 
-## Performance (23 Dec 2026)
+## Performance (25 Dec 2026)
 
-Measured for v8 (v9 draws more per frame), in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution): the loose fox draws in about 3 ms per frame, where 30 frames per second allows 33. The other sides of the fox are painted a few milliseconds at a time while you look at the picture.
+Measured for v10 in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution); not measured on a real phone. A frame of the loose fox takes about 20 ms, and 95% stay within about 31 ms, where 30 frames per second allows 33. Building the scene takes about 2.4 s. The loose fox needs another 4.4 s of work before it can turn, done in small slices while you look at the picture. The thicker coat makes v10 slower to build than v9.
 
 ## Structure
 
@@ -32,6 +32,15 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **One HTML file:** a generative artwork is a single sketch. Keeping it in one file makes it easy to read, share and host, with nothing to build.
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
+
+## What's new in v10 (25 Dec 2026): a winter coat
+
+- **A winter coat:** long hair on the neck, chest, belly, thighs and tail falls in locks that overlap like roof tiles, and the white fur is whiter. The loose fox wears the same coat from every side.
+- **A new head:** broader ears with dark pointed tips and pale hair inside, and a rounder amber eye with a real eyelid.
+- **A softer sleeper:** fine lashes, a real nose and only a hint of blush.
+- **Furry paws:** compact, without the long toes, and thigh and shoulder now run smoothly into the body.
+- **Smoother changes:** the fox no longer jumps between two things it does, a dark slit at its waist while shaking is gone, and quick steps are always heard.
+- **Same seeds:** the strands underneath are unchanged, so every seed keeps its own fox. A new test checks that the winter coat is the same each time too.
 
 ## What's new in v9 (24 Dec 2026): a finer coat and more fluid movement
 
@@ -94,7 +103,7 @@ python -m http.server --directory site
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-35 tests in `tests/` (21 smoke tests, an axe accessibility scan and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
+36 tests in `tests/` (22 smoke tests, an axe accessibility scan and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
 
 ```bash
 node --test tests/                                                  # serves ./site itself

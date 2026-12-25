@@ -160,6 +160,19 @@ test('needs no script from anywhere else, and a seed still gives the fox it alwa
     await context.close();
 });
 
+test('the winter coat belongs to the seed too: built twice, every layer is the same to the pixel', async () => {
+    const { page, context, errors } = await open('/?seed=777');
+    const [one, two, other] = await page.evaluate(() => {
+        noLoop();
+        const print = () => { growStep(1); return Object.values(foxes).flatMap(F => F.layers.map(L => { const d = L.ctx.getImageData(0, 0, L.cv.width, L.cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = Math.imul(h ^ (d[i] << 16 | d[i + 1] << 8 | d[i + 2]) ^ d[i + 3] << 24, 16777619) >>> 0; return h; })); };
+        initializeSystem(); const a = print(); initializeSystem(); const b = print(); params.seed = 778; initializeSystem(); return [a, b, print()];
+    });
+    assert.deepEqual(two, one);
+    assert.ok(other.every((h, i) => h !== one[i]), 'another seed is another fox');
+    assert.deepEqual(realErrors(errors), []);
+    await context.close();
+});
+
 // moves the loose fox on by hand until f(alive) is true, so nothing depends on the speed of the machine
 const advance = (page, f) => page.evaluate(src => { const done = eval(src); noLoop(); for (let n = 0; n < 9000 && alive && !done(alive); n++) if (updateAlive(alive, 1 / 60)) endAlive(); redraw(); return alive && alive.mode; }, f);
 
