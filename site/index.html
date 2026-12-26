@@ -680,14 +680,20 @@
         return T;
     }
 
-    // nearest point on the tail. Pieces that cannot be nearest are skipped, with last time's answer as a first guess;
+    // nearest point on the tail. Pieces that cannot be nearest are skipped, with the nearest block of eight as a first guess;
     // the outcome is exactly that of measuring all of them.
     function tailQuery(T, x, y, out, hint) {
         let a = 0, b = T.n - 2;
         if (hint !== undefined && hint >= 0) { a = Math.max(0, hint - 10); b = Math.min(T.n - 2, hint + 10); }
-        const { x: X, y: Y, r: R } = T, far = T.far || (T.far = reachOf(T)), g = clamp(T.last || 0, a, b);
+        const { x: X, y: Y, r: R } = T, far = T.far || (T.far = reachOf(T)), far8 = T.far8 || (T.far8 = blocksOf(T));
+        let g = clamp(T.last || 0, a, b);
+        if (b - a > 20) for (let k = 0, m = 1e18; k < far8.x.length; k++) { const qx = x - far8.x[k], qy = y - far8.y[k], e = qx * qx + qy * qy; if (e < m) { m = e; g = Math.min(b, 8 * k + 4); } }
         let best = 1e9, bi = 0, bh = 0, limit = Math.sqrt((x - X[g]) * (x - X[g]) + (y - Y[g]) * (y - Y[g])) - R[g] + 0.01;
         for (let i = a; i <= b; i++) {
+            if ((i & 7) === 0) {
+                const k = i >> 3, qx = x - far8.x[k], qy = y - far8.y[k], lim = limit + far8.r[k];
+                if (lim < 0 || qx * qx + qy * qy > lim * lim) { i += 7; continue; }
+            }
             const ax = X[i], ay = Y[i], pax = x - ax, pay = y - ay, lim = limit + far[i];
             if (lim < 0 || pax * pax + pay * pay > lim * lim) continue;
             const bax = X[i + 1] - ax, bay = Y[i + 1] - ay;
@@ -702,6 +708,14 @@
         out.u = T.u[bi] + (T.u[bi + 1] - T.u[bi]) * bh;
         out.ox = (x - cx) / r; out.oy = (y - cy) / r;
         out.tx = T.tx[bi]; out.ty = T.ty[bi];
+    }
+    function blocksOf(T) {
+        const n = Math.ceil((T.n - 1) / 8), B = { x: new Float64Array(n), y: new Float64Array(n), r: new Float64Array(n) };
+        for (let k = 0; k < n; k++) {
+            const m = Math.min(T.n - 2, 8 * k + 4); B.x[k] = T.x[m]; B.y[k] = T.y[m];
+            for (let i = 8 * k; i <= Math.min(T.n - 2, 8 * k + 7); i++) B.r[k] = Math.max(B.r[k], Math.hypot(T.x[i] - B.x[k], T.y[i] - B.y[k]) + T.far[i] + 0.01);
+        }
+        return B;
     }
     const reachOf = T => Float64Array.from({ length: T.n - 1 }, (_, i) => Math.max(T.r[i], T.r[i + 1]) + Math.hypot(T.x[i + 1] - T.x[i], T.y[i + 1] - T.y[i]) + 0.01);
 
@@ -893,6 +907,7 @@
             if (pass === 0 && d > -6) continue;          // underfur never pokes out of the silhouette
             const base = part.coat(x, y, q, false);
             if (!base) continue;
+            if (part.thinHair && pass === 0) { chance = LCG(LCG(LCG(LCG(chance)))); continue; }          // a coat of fine hairs has no underfur; its four throws of the dice still count
             const nrm = part.normal(x, y, q);
             const ao = part.ao ? part.ao(x, y, q) : 1;
             const diffuse = Math.max(0, nrm[0] * L[0] + nrm[1] * L[1] + nrm[2] * L[2]);
@@ -918,7 +933,7 @@
                 ox = g[0] * edge * 0.55 * fl; oy = g[1] * edge * 0.55 * fl;
             }
             const thin = part.fade ? part.fade(x, y) : 1;
-            out.push({ p: integrate(part, x, y, len, 7, bend, ox, oy, q), w, c: rgba(col, (pass === 0 ? 0.95 : random(0.82, 1)) * thin), pass, col, thin });
+            out.push({ p: integrate(part, x, y, len, 7, bend, ox, oy, q), w, c: part.thinHair ? random() : rgba(col, (pass === 0 ? 0.95 : random(0.82, 1)) * thin), pass, col, thin });
         }
         out.sort((a, b) => a.pass - b.pass);
         return out;
@@ -928,7 +943,7 @@
     // shadow between them. It has a dice of its own, so the strands below stay what they always were for a seed.
     function fineHairs(F, part) {
         const was = chance; randomSeed(hashSeed(params.seed + 31 * Math.round(part.nz * 10)));
-        const out = makeStrands(F, { ...part, dir: part.fineDir || part.dir, density: part.density * 1.9, width: part.width * 0.42 }).filter(s => s.pass > 0);
+        const out = makeStrands(F, { ...part, thinHair: true, dir: part.fineDir || part.dir, density: part.density * 1.9, width: part.width * 0.42 });
         if (part.flow) { for (const s of out) s.at = part.flow(s.p[0], s.p[1]) + random(-7, 7); out.sort((a, b) => b.at - a.at); }      // like roof tiles: every hair lies over the roots of the next
         gather(out, part.lock || 11, part.pull === undefined ? 0.4 : part.pull);
         for (const s of out) {
@@ -2331,10 +2346,10 @@
             const nd = -h.n[0] * s + h.n[2] * c;
             if (nd < (h.thin === 1 ? -0.16 : h.thin ? 0.02 : -0.1)) continue;          // an ear seen edge-on still has its fur
             const [px, py, pz] = h.p, depth = -px * s + pz * c;
-            seen.push({ h, nd, depth, bin: Math.floor(depth / (0.045 * F.K)), x: px * c + pz * s, y: py, nx: h.n[0] * c + h.n[2] * s });
+            seen.push({ h, nd, depth, bin: Math.floor(depth / (0.045 * F.K)), key: (h.long || 0) * 4 + h.pass, back: h.p[0], x: px * c + pz * s, y: py, nx: h.n[0] * c + h.n[2] * s });
         }
         L.span = [Math.min(...seen.map(v => v.x)), Math.max(...seen.map(v => v.x))];
-        seen.sort((a, b) => a.bin - b.bin || (a.h.long || 0) - (b.h.long || 0) || a.h.pass - b.h.pass || b.h.p[0] - a.h.p[0]);      // per slice of depth: short coat first, then the long; and front over back, like roof tiles
+        seen.sort((a, b) => a.bin - b.bin || a.key - b.key || b.back - a.back);      // per slice of depth: short coat first, then the long; and front over back, like roof tiles
         const tone = (v, col, dim) => { const n = [v.nx, v.h.n[1], v.nd], df = Math.max(0, n[0] * l[0] + n[1] * l[1] + n[2] * l[2]); return [mul(shade(F, col, n, df, v.h.ao), dim), df]; };
         yield;
         const dot = (L.fine ? 0.013 : 0.021) * F.K, glow = L.fine ? 1 : 1 - 0.85 * s * s, wisp = L.fine ? 0.38 : 0.8;
@@ -2350,9 +2365,10 @@
                 if (++k % 300 === 0) yield;
             }
             for (let m = i; m < j; m++) {                    // hair
-                const v = seen[m], h = v.h, [col0, df] = tone(v, h.c, 1);
-                if (h.pass === 2 && df < 0.45) continue;
+                const v = seen[m], h = v.h;
                 if (h.pass === 0 && v.nd < 0.3 && !h.thin) continue;
+                const [col0, df] = tone(v, h.c, 1);
+                if (h.pass === 2 && df < 0.45) continue;
                 const edge = 1 - smooth(0.05, 0.5, v.nd), nl = Math.hypot(v.nx, h.n[1]) || 1, facing = Math.max(0, (v.nx * l2[0] + h.n[1] * l2[1]) / nl);
                 let col = mix(col0, F.pal.rim, 0.5 * glow * (1 - h.ruff) * edge * facing * facing);
                 col = h.pass === 0 ? mul(col, 0.74) : h.pass === 2 ? mix(col, F.pal.rim, 0.3) : col;

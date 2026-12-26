@@ -15,9 +15,9 @@ It is a single HTML page with vanilla JavaScript on a canvas, without libraries;
 
 **Share a fox:** the seed is kept in the address (`?seed=777`), so every fox can be bookmarked or sent on.
 
-## Performance (25 Dec 2026)
+## Performance (26 Dec 2026)
 
-Measured for v10 in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution); not measured on a real phone. A frame of the loose fox takes about 20 ms, and 95% stay within about 31 ms, where 30 frames per second allows 33. Building the scene takes about 2.4 s. The loose fox needs another 4.4 s of work before it can turn, done in small slices while you look at the picture. The thicker coat makes v10 slower to build than v9.
+Measured for v10 in Chromium on the author's PC with the processor slowed down four times, as a stand-in for a phone (390×844 at triple resolution); not measured on a real phone. A frame of the loose fox takes about 20 ms, and 95% stay within about 31 ms, where 30 frames per second allows 33. The first v10 built the scene in about 2.4 s. An update on 26 December cut that by about a quarter without changing a pixel: 5.5 s became 4.1 s when both were timed in turns, on a day when the PC itself was slower. The loose fox needs another 4.4 s of work before it can turn, done in small slices while you look at the picture.
 
 ## Structure
 
