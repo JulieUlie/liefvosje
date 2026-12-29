@@ -17,7 +17,7 @@ const require = createRequire(join(here, '../../applytrack/package.json'));
 const { chromium } = require('@playwright/test');
 const { default: AxeBuilder } = require('@axe-core/playwright');
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png' };
 let server, browser, base = process.env.BASE_URL;
 
 before(async () => {
@@ -27,8 +27,8 @@ before(async () => {
             const path = new URL(req.url, 'http://x').pathname;
             const file = normalize(join(root, path === '/' ? 'index.html' : path));
             if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
-            try { res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(await readFile(file)); }
-            catch { res.writeHead(404).end(); }
+            try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(body); }
+            catch { res.writeHead(404, { 'content-type': TYPES['.html'] }).end(await readFile(join(root, '404.html'))); }     // as Cloudflare does
         });
         await new Promise(r => server.listen(0, '127.0.0.1', r));
         base = `http://127.0.0.1:${server.address().port}`;
@@ -432,5 +432,59 @@ test('no WCAG A/AA problems (axe)', async () => {
     const { page, context } = await open();
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`), []);
+    await context.close();
+});
+
+test('axe finds nothing, best practices included, on a desktop, on a phone and with the sliders open', async () => {
+    for (const [size, sliders] of [[{ width: 1440, height: 900 }, false], [{ width: 390, height: 844 }, false], [{ width: 390, height: 844 }, true]]) {
+        const { page, context } = await open('/', size);
+        if (sliders) await page.locator('#toggle-controls').click();
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`), []);
+        assert.equal(await page.getByRole('main').locator('h1').count(), 1);
+        await context.close();
+    }
+});
+
+test('More apps sits in the panel, clear of the buttons, and the text of the controls is 14px or more', async () => {
+    for (const size of [{ width: 1440, height: 900 }, { width: 900, height: 700 }, { width: 390, height: 844 }]) {
+        const { page, context } = await open('/', size);
+        const more = page.getByRole('link', { name: 'More apps' });
+        if (size.width < 900) { assert.equal(await more.isVisible(), false); await page.locator('#toggle-controls').click(); }
+        assert.equal(await more.getAttribute('href'), 'https://apps.julietous.workers.dev/');
+        const r = await page.evaluate(() => {
+            const box = document.querySelector('.more').getBoundingClientRect(), panel = document.getElementById('panel').getBoundingClientRect();
+            const hit = [...document.querySelectorAll('#panel button, #panel input, #panel label')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.left < box.right && b.right > box.left && b.top < box.bottom && b.bottom > box.top; });
+            return { height: box.height, inside: box.right <= panel.right && box.bottom <= panel.bottom, hit: hit.map(e => e.id || e.textContent), small: [...document.querySelectorAll('.control-group label, .value-display, .color-group, .hint, .button, .more')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v < 14) };
+        });
+        assert.ok(r.height >= 24, `${r.height}px high`);
+        assert.ok(r.inside);
+        assert.deepEqual(r.hit, []);
+        assert.deepEqual(r.small, []);
+        await context.close();
+    }
+});
+
+test('head tags, icons, the 404 page and the headers for Cloudflare are in place', async () => {
+    const context = await browser.newContext(), page = await context.newPage();
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    await page.goto(base + '/');
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://liefvosje.julietous.workers.dev/');
+    assert.match(await page.locator('meta[name=theme-color]').getAttribute('content'), /^#[0-9a-f]{6}$/);
+    for (const [rel, type] of [['icon', 'image/svg+xml'], ['apple-touch-icon', 'image/png']]) {
+        const r = await page.request.get(base + await page.locator(`link[rel=${rel}]`).getAttribute('href'));
+        assert.equal(r.status(), 200); assert.ok(r.headers()['content-type'].includes(type));
+    }
+    const lost = await page.goto(base + '/no/such-page');
+    assert.equal(lost.status(), 404);
+    assert.equal(await page.locator('h1').textContent(), 'Page not found');
+    assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex');
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id), []);
+    await page.getByRole('link', { name: 'Back to the foxes' }).click();
+    assert.equal(await page.title(), 'Liefvosje');
+    assert.match(await readFile(join(here, '../wrangler.jsonc'), 'utf8'), /"not_found_handling": "404-page"/);
+    const headers = await readFile(join(here, '../site/_headers'), 'utf8');
+    assert.match(headers, /X-Content-Type-Options: nosniff/);
+    assert.match(headers, /Referrer-Policy: strict-origin-when-cross-origin/);
     await context.close();
 });

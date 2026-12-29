@@ -20,7 +20,10 @@
 <meta name="twitter:description" content="One fox, three times in the snow. Press Alive and it comes loose from the art.">
 <meta name="twitter:image" content="https://liefvosje.julietous.workers.dev/og-20261226b.jpg">
 <title>Liefvosje</title>
+<link rel="canonical" href="https://liefvosje.julietous.workers.dev/">
+<meta name="theme-color" content="#afbcd9">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,7 +74,7 @@
         max-width: 1240px; margin-inline: auto;
         max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
         overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-        padding: 12px 18px;
+        padding: 11px 18px 10px;
         background: var(--panel); backdrop-filter: blur(10px);
         border-radius: 12px; box-shadow: 0 8px 24px rgba(20, 20, 19, 0.14);
     }
@@ -93,15 +96,20 @@
     .sound:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; }
     .sound[aria-pressed="true"] .off, .sound[aria-pressed="false"] .waves { display: none; }
     .sound[aria-pressed="false"] { color: var(--muted); }
-    .hint { font-size: 13px; line-height: 1.4; color: var(--muted); margin-top: 2px; }
+    .hint { font-size: 15px; line-height: 1.4; color: var(--muted); margin-top: 1px; padding-right: 110px; }
 
-    .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; margin-top: 10px; align-items: end; }
-    .sliders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 20px; }
-    .control-group label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; line-height: 1.4; }
-    .value-display { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; margin-top: 7px; align-items: end; }
+    .sliders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 20px; }
+    .control-group label { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 500; line-height: 1.35; }
+    .value-display { font-size: 14px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
     .side { display: grid; gap: 10px; }
     .colors { display: flex; gap: 14px; }
-    .color-group { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+    .color-group { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; }
+    /* the way out to the other apps: at the end of the hint line, or under the sliders on a small window */
+    .more { position: absolute; top: 51px; right: 18px; padding: 1px 0; font-size: 15px; line-height: 22px; color: var(--muted); text-underline-offset: 3px; }
+    .more:hover { color: var(--btn-orange); }
+    .more:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; border-radius: 2px; }
+    .nojs { position: absolute; inset: auto 0 40%; padding: 0 24px; text-align: center; font-size: 18px; color: var(--muted); }
     .color-group input[type="color"] { width: 32px; height: 32px; padding: 0; border: none; border-radius: 6px; background: none; cursor: pointer; }
     .color-group input[type="color"]:focus-visible { outline: 2px solid var(--anthropic-dark); outline-offset: 2px; }
     .button-row { display: flex; gap: 8px; }
@@ -118,7 +126,7 @@
 
     .button {
         width: 100%; padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap;
-        font-family: var(--font-body); font-size: 14px; font-weight: 500; color: white; background: var(--btn-orange);
+        font-family: var(--font-body); font-size: 15px; font-weight: 500; line-height: 21px; color: white; background: var(--btn-orange);
         transition: background 0.2s ease;
     }
     .button:hover { background: #a14726; }
@@ -128,14 +136,17 @@
     .button.tertiary { background: var(--btn-green); }
     .button.tertiary:hover { background: #52633e; }
 
+    @media (max-width: 1180px) { .controls { column-gap: 20px; } .sliders { column-gap: 14px; } .control-group label { font-size: 14px; } }
     /* small windows: one compact bar, the sliders open on request */
     @media (max-width: 899px), (max-height: 599px) {
         .bar h1 { flex: 1; font-size: 21px; }
         #alive-button { margin-left: 0; min-width: 92px; }
         .seed .seed-input { flex-basis: 90px; }
         #toggle-controls { display: block; }
-        .controls { display: none; }
+        .controls { display: none; margin-top: 12px; }
         .panel.open .controls { display: grid; }
+        .more { position: static; justify-self: start; padding: 10px 0; }
+        .hint { padding-right: 0; }
     }
     @media (max-width: 899px) {
         .controls { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -166,11 +177,14 @@
     }
     @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
 </style>
+<noscript><style>.loading, .seed, #alive-button, #toggle-controls, .sliders, .side { display: none; } .panel .controls { display: grid; min-height: 24px; }</style></noscript>
 </head>
 <body>
 
+<main>
 <div class="scene" id="canvas-container" role="img" aria-label="One red fox three times in falling snow: pouncing, walking and asleep, seed 12345">
     <div class="loading" role="status">Growing a coat…</div>
+    <noscript><p class="nojs">The foxes are drawn by JavaScript. Please switch it on to see them.</p></noscript>
 </div>
 
 <div class="panel" id="panel">
@@ -232,12 +246,14 @@
                 <button class="button" onclick="resetParameters()" title="Sliders and colours back to their defaults; the seed stays">Reset sliders</button>
             </div>
         </div>
+        <a class="more" href="https://apps.julietous.workers.dev/">More apps</a>
     </div>
 </div>
 
 <button class="sound" id="sound-button" aria-label="Sound" aria-pressed="true" onclick="setSound(!soundOn)">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
 </button>
+</main>
 
 <script>
     // ═══════════════════════════════════════════════════════════════════════

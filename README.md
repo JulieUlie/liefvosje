@@ -23,6 +23,8 @@ Measured for v10 in Chromium on the author's PC with the processor slowed down f
 
 ```
 site/index.html   The whole piece: page, controls, sketch and sounds
+site/404.html     Page for unknown addresses
+site/_headers     Response headers (Cloudflare)
 tests/            Smoke tests (Node test runner + Playwright Chromium)
 wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 ```
@@ -32,6 +34,12 @@ wrangler.jsonc    Cloudflare Workers config (publishes site/ only)
 - **One HTML file:** a generative artwork is a single sketch. Keeping it in one file makes it easy to read, share and host, with nothing to build.
 - **Seeded randomness:** every random choice comes from the seed, so a fox you like can be reproduced exactly, bookmarked and tested.
 - **Distance fields instead of 3D:** they give the body volume and lighting with simple 2D maths, so the drawing stays light enough for a phone.
+
+## What changed (29 Dec 2026)
+
+- **Easier to read:** the text in the controls is 14 to 15px (it was 12 to 14), in a panel of the same height, so the foxes keep their place.
+- **More apps:** a link at the end of the hint line, or under the sliders on a small window.
+- A page of its own for unknown addresses, a home-screen icon, a main landmark, and a message when JavaScript is off.
 
 ## What's new in v10 (25 Dec 2026): a winter coat
 
@@ -103,7 +111,7 @@ python -m http.server --directory site
 
 GitHub Actions (`.github/workflows/tests.yml`) runs the smoke tests on every push.
 
-36 tests in `tests/` (22 smoke tests, an axe accessibility scan and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
+39 tests in `tests/` (24 smoke tests, two axe accessibility scans and 13 screen formats), using Node's built-in test runner with Playwright's Chromium:
 
 ```bash
 node --test tests/                                                  # serves ./site itself

@@ -10,10 +10,12 @@ Live: https://liefvosje.julietous.workers.dev
 
 ```
 site/index.html          The whole app: page, CSS, controls, sketch and sounds (one file, ~250 KB)
-site/favicon.svg
-tests/smoke.test.mjs     23 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
+site/favicon.svg         apple-touch-icon.png = the same drawing, 180 px, square corners
+site/404.html, _headers  Page for unknown addresses; response headers
+tests/smoke.test.mjs     26 smoke + 13 screen-format tests (node:test + Playwright Chromium; formats.mjs = JS copy of the apps' tests/formats/formats.ts)
 wrangler.jsonc           Cloudflare Workers static assets, publishes ./site only
 README.md                Public README (also pushed to GitHub); has a changelog per version
+liefvosje-philosophy.md  Artistic intent; read before changing the look or motion (local only, never push it to GitHub)
 ```
 
 No package.json, no node_modules, no build step, no libraries. Fonts (Poppins, Lora) come from Google Fonts. p5.js is gone since v6: the "stage" block keeps its `random()` / `noise()` recipes, so old seeds give the same strands (a test compares the sum).
@@ -57,5 +59,6 @@ npx wrangler deploy                              # deploy (only when asked)
 - Seed lives in the URL; Prev / Next / Random update it via the history API.
 - Keep it one vanilla JS file, no frameworks or bundler.
 - Accessibility bar from v3/v4: WCAG AA contrast (4.5:1), canvas aria-label with current seed, focus rings on colour pickers, 44px touch targets, 16px seed input on touch, `100dvh` + safe-area padding below 600px.
+- The panel is about 180px high at 1440 wide and the foxes are placed under it (`layout()`), so a higher panel makes them smaller. Text in it is 14px or more (tested). "More apps" is last in `.controls`; on wide windows CSS puts it at the end of the hint line.
 - README is in English; comments in wrangler.jsonc are Dutch. Add a "What's new in vN" section to README on each version.
 - Portfolio-wide workflow (version zips, portal `apps/portal/site/apps.json`, Discord post, GitHub push) is handled from the repo root, not from this folder.
