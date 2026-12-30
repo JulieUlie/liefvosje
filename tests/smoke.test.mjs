@@ -481,7 +481,7 @@ test('head tags, icons, the 404 page and the headers for Cloudflare are in place
     assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex');
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id), []);
     await page.getByRole('link', { name: 'Back to the foxes' }).click();
-    assert.equal(await page.title(), 'Liefvosje');
+    assert.match(await page.title(), /^Liefvosje: /);
     assert.match(await readFile(join(here, '../wrangler.jsonc'), 'utf8'), /"not_found_handling": "404-page"/);
     const headers = await readFile(join(here, '../site/_headers'), 'utf8');
     assert.match(headers, /X-Content-Type-Options: nosniff/);
