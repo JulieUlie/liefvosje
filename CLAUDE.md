@@ -6,6 +6,15 @@ Generative artwork: one red fox shown three times in one full-window snow scene 
 
 Live: https://liefvosje.julietous.workers.dev
 
+## Purpose and customer needs
+
+Draft of 30 Dec 2026, inferred from the docs; not yet confirmed by the owner or tested with users. A change should serve the goal or a need below. If it does not, say so before building it. If it touches "Not for", ask first.
+
+- **Goal:** a small moment of wonder: a fox that is yours, and then comes alive.
+- **Customer:** anyone who enjoys art, animals or generative work.
+- **Needs:** beauty at once; the surprise of Alive; a fox to keep or share.
+- **Not for:** scores, tasks or libraries.
+
 ## Layout
 
 ```
